@@ -23,7 +23,7 @@ function Big({ children, cor = '#fff' }: { children: ReactNode; cor?: string }) 
         fontSize: 'clamp(40px, 8vw, 72px)',
         fontWeight: 800,
         color: cor,
-        textShadow: `0 0 30px ${cor}55`,
+        textShadow: `0 0 30px color-mix(in srgb, ${cor} 33%, transparent)`,
         lineHeight: 1.05,
       }}
     >
@@ -34,7 +34,7 @@ function Big({ children, cor = '#fff' }: { children: ReactNode; cor?: string }) 
 
 function Label({ children }: { children: ReactNode }) {
   return (
-    <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: 3, color: 'rgba(255,255,255,.55)' }}>
+    <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: 3, color: 'var(--ink-muted)' }}>
       {children}
     </div>
   )
@@ -46,8 +46,8 @@ const SLIDES: Slide[] = [
     render: (r) => (
       <>
         <Label>MIX AWARDS · {r.season}</Label>
-        <Big cor="#4ade80">SUA RETROSPECTIVA</Big>
-        <div style={{ fontFamily: MONO, fontSize: 16, color: '#fff' }}>{r.jogador.nome}</div>
+        <Big cor="var(--positive)">SUA RETROSPECTIVA</Big>
+        <div style={{ fontFamily: MONO, fontSize: 16, color: 'var(--ink)' }}>{r.jogador.nome}</div>
         <Label>TOQUE PARA AVANÇAR →</Label>
       </>
     ),
@@ -57,8 +57,8 @@ const SLIDES: Slide[] = [
     render: (r) => (
       <>
         <Label>NESTA TEMPORADA VOCÊ JOGOU</Label>
-        <Big cor="#c084fc">{r.resumo.partidas} PARTIDAS</Big>
-        <div style={{ fontFamily: MONO, fontSize: 15, color: '#fff' }}>
+        <Big cor="var(--brand)">{r.resumo.partidas} PARTIDAS</Big>
+        <div style={{ fontFamily: MONO, fontSize: 15, color: 'var(--ink)' }}>
           {r.resumo.winrate}% de win rate · {r.resumo.partidas - r.derrotas} vitórias · {r.derrotas} derrotas
         </div>
       </>
@@ -69,11 +69,11 @@ const SLIDES: Slide[] = [
     render: (r) => (
       <>
         <Label>SEU PODER DE FOGO</Label>
-        <Big cor="#f87171">{r.resumo.kills} KILLS</Big>
-        <div style={{ fontFamily: MONO, fontSize: 15, color: '#fff' }}>
+        <Big cor="var(--negative)">{r.resumo.kills} KILLS</Big>
+        <div style={{ fontFamily: MONO, fontSize: 15, color: 'var(--ink)' }}>
           {r.resumo.kdr} KDR · {r.resumo.adr} ADR · {r.assistencias} assistências
         </div>
-        <div style={{ fontFamily: MONO, fontSize: 13, color: 'rgba(255,255,255,.6)' }}>
+        <div style={{ fontFamily: MONO, fontSize: 13, color: 'var(--ink-muted)' }}>
           {r.resumo.first_kill} first kills · {r.resumo.multi_kill} multi kills · {r.resumo.flash_assist} flash assists
         </div>
       </>
@@ -93,32 +93,32 @@ const SLIDES: Slide[] = [
             <Big cor="#fbbf24">{String(maisJogado.mapa).toUpperCase()}</Big>
           )}
           {maisJogado && (
-            <div style={{ fontFamily: MONO, fontSize: 15, color: '#fff' }}>
+            <div style={{ fontFamily: MONO, fontSize: 15, color: 'var(--ink)' }}>
               foi seu mapa mais jogado — {maisJogado.jogos} jogos ({maisJogado.winrate}% WR)
             </div>
           )}
           {melhor && melhor.mapa !== maisJogado?.mapa && (
-            <div style={{ fontFamily: MONO, fontSize: 13, color: 'rgba(255,255,255,.6)' }}>
+            <div style={{ fontFamily: MONO, fontSize: 13, color: 'var(--ink-muted)' }}>
               melhor aproveitamento: {String(melhor.mapa).toUpperCase()} com {melhor.winrate}% WR
             </div>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', maxWidth: 360, marginTop: 8 }}>
             {r.mapas.slice(0, 5).map((m) => (
               <div key={m.mapa} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontFamily: MONO, fontSize: 11, color: '#fff', width: 90, textAlign: 'left' }}>
+                <span style={{ fontFamily: MONO, fontSize: 11, color: 'var(--ink)', width: 90, textAlign: 'left' }}>
                   {String(m.mapa).toUpperCase()}
                 </span>
-                <div style={{ flex: 1, height: 8, background: 'rgba(255,255,255,.08)', borderRadius: 4 }}>
+                <div style={{ flex: 1, height: 8, background: 'rgba(255,255,255,.08)', borderRadius: 'var(--radius-xs)' }}>
                   <div
                     style={{
                       width: `${Math.min(100, m.winrate)}%`,
                       height: '100%',
-                      borderRadius: 4,
-                      background: m.winrate >= 50 ? '#4ade80' : '#f87171',
+                      borderRadius: 'var(--radius-xs)',
+                      background: m.winrate >= 50 ? 'var(--positive)' : 'var(--negative)',
                     }}
                   />
                 </div>
-                <span style={{ fontFamily: MONO, fontSize: 11, color: 'rgba(255,255,255,.7)', width: 74, textAlign: 'right' }}>
+                <span style={{ fontFamily: MONO, fontSize: 11, color: 'var(--ink-muted)', width: 74, textAlign: 'right' }}>
                   {m.jogos}j · {m.winrate}%
                 </span>
               </div>
@@ -134,15 +134,15 @@ const SLIDES: Slide[] = [
       r.melhor_partida ? (
         <>
           <Label>SUA MELHOR PARTIDA</Label>
-          <Big cor="#22d3ee">{r.melhor_partida.kills} KILLS</Big>
-          <div style={{ fontFamily: MONO, fontSize: 15, color: '#fff' }}>
+          <Big cor="var(--ct-cyan)">{r.melhor_partida.kills} KILLS</Big>
+          <div style={{ fontFamily: MONO, fontSize: 15, color: 'var(--ink)' }}>
             {String(r.melhor_partida.mapa).toUpperCase()} · {r.melhor_partida.placar} ·{' '}
             {r.melhor_partida.vitoria ? 'VITÓRIA' : 'DERROTA'}
           </div>
-          <div style={{ fontFamily: MONO, fontSize: 13, color: 'rgba(255,255,255,.6)' }}>
+          <div style={{ fontFamily: MONO, fontSize: 13, color: 'var(--ink-muted)' }}>
             {r.melhor_partida.kills}/{r.melhor_partida.mortes}/{r.melhor_partida.assistencias} · {r.melhor_partida.adr} ADR
           </div>
-          <div style={{ fontFamily: MONO, fontSize: 13, color: 'rgba(255,255,255,.6)' }}>
+          <div style={{ fontFamily: MONO, fontSize: 13, color: 'var(--ink-muted)' }}>
             melhor sequência da temporada: {r.melhor_streak} vitórias seguidas 🔥
           </div>
         </>
@@ -157,10 +157,10 @@ const SLIDES: Slide[] = [
         <>
           <Label>SEU PARCEIRO DE MIX</Label>
           <Big cor="#f472b6">{r.parceiro.nome}</Big>
-          <div style={{ fontFamily: MONO, fontSize: 15, color: '#fff' }}>
+          <div style={{ fontFamily: MONO, fontSize: 15, color: 'var(--ink)' }}>
             {r.parceiro.jogos_juntos} partidas no mesmo time
           </div>
-          <div style={{ fontFamily: MONO, fontSize: 13, color: 'rgba(255,255,255,.6)' }}>
+          <div style={{ fontFamily: MONO, fontSize: 13, color: 'var(--ink-muted)' }}>
             {r.parceiro.winrate_juntos}% de win rate jogando juntos
           </div>
         </>
@@ -174,10 +174,10 @@ const SLIDES: Slide[] = [
       <>
         <Label>POSIÇÃO FINAL NO RANKING</Label>
         <Big cor="#fbbf24">#{r.posicao_ranking}</Big>
-        <div style={{ fontFamily: MONO, fontSize: 15, color: '#fff' }}>
+        <div style={{ fontFamily: MONO, fontSize: 15, color: 'var(--ink)' }}>
           de {r.total_jogadores} jogadores · {r.resumo.pontos} pontos
         </div>
-        <div style={{ fontFamily: MONO, fontSize: 13, color: 'rgba(255,255,255,.6)' }}>
+        <div style={{ fontFamily: MONO, fontSize: 13, color: 'var(--ink-muted)' }}>
           você está no top {r.percentil}% do mix
         </div>
         <Label>OBRIGADO PELA TEMPORADA. NOS VEMOS NA PRÓXIMA. 🏆</Label>
@@ -246,13 +246,13 @@ export default function RetrospectivaModal({ open, onClose }: Props) {
           }}
         >
           {slides.map((s, i) => (
-            <div key={s.key} style={{ flex: 1, height: 3, borderRadius: 2, background: 'rgba(255,255,255,.15)' }}>
+            <div key={s.key} style={{ flex: 1, height: 3, borderRadius: 'var(--radius-xs)', background: 'rgba(255,255,255,.15)' }}>
               <div
                 style={{
                   width: i <= idx ? '100%' : '0%',
                   height: '100%',
-                  borderRadius: 2,
-                  background: '#4ade80',
+                  borderRadius: 'var(--radius-xs)',
+                  background: 'var(--positive)',
                   transition: 'width .3s',
                 }}
               />
@@ -271,7 +271,7 @@ export default function RetrospectivaModal({ open, onClose }: Props) {
             right: 20,
             background: 'transparent',
             border: 'none',
-            color: 'rgba(255,255,255,.7)',
+            color: 'var(--ink-muted)',
             fontSize: 26,
             cursor: 'pointer',
           }}
@@ -289,7 +289,7 @@ export default function RetrospectivaModal({ open, onClose }: Props) {
               top: '50%',
               background: 'transparent',
               border: 'none',
-              color: 'rgba(255,255,255,.5)',
+              color: 'var(--ink-muted)',
               fontSize: 30,
               cursor: 'pointer',
             }}
@@ -300,10 +300,10 @@ export default function RetrospectivaModal({ open, onClose }: Props) {
         )}
 
         {erro && (
-          <div style={{ fontFamily: MONO, color: '#f87171', fontSize: 14 }}>{erro}</div>
+          <div style={{ fontFamily: MONO, color: 'var(--negative)', fontSize: 14 }}>{erro}</div>
         )}
         {!erro && !data && (
-          <div style={{ fontFamily: MONO, color: 'rgba(255,255,255,.6)', fontSize: 14 }}>
+          <div style={{ fontFamily: MONO, color: 'var(--ink-muted)', fontSize: 14 }}>
             CARREGANDO SUA TEMPORADA...
           </div>
         )}

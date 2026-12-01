@@ -16,7 +16,7 @@
 .ma-modal-shell {
   position: relative;
   width: min(92vw, 520px);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   border: 1px solid rgba(93, 154, 255, 0.42);
   background: linear-gradient(180deg, rgba(14, 24, 40, 0.98), rgba(9, 17, 31, 0.98));
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
@@ -75,7 +75,7 @@
 .ma-modal-close {
   width: 36px;
   height: 36px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   border: 1px solid rgba(98, 157, 255, 0.45);
   background: linear-gradient(180deg, rgba(18, 30, 52, 0.98), rgba(12, 22, 40, 0.98));
   color: rgba(235, 247, 255, 0.96);
@@ -97,7 +97,7 @@
   --mouse-y: 50%;
   position: relative;
   aspect-ratio: 2 / 3;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -118,7 +118,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 6px;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
 }
@@ -128,13 +128,13 @@
   top: 6px;
   left: 8px;
   z-index: 7;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 3px 7px;
   text-transform: capitalize;
   letter-spacing: 0.3px;
   font-weight: 800;
   font-size: 0.72rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--line-strong);
   background: rgba(15, 35, 53, 0.9);
   color: #e6f1f8;
 }
@@ -186,7 +186,7 @@
 
 .ma-album-slot.epica {
   background: linear-gradient(180deg, rgba(45, 25, 70, 0.85), rgba(25, 15, 45, 0.92));
-  border: 2px dashed rgba(192, 132, 252, 0.45);
+  border: 2px dashed color-mix(in srgb, var(--brand) 45%, transparent);
 }
 
 .ma-album-slot.lendaria {
@@ -223,7 +223,7 @@
   position: absolute;
   inset: -6px;
   z-index: 1;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   pointer-events: none;
   background: radial-gradient(circle at 50% 50%, rgba(0, 170, 255, 0.25), transparent 60%);
   animation: maZeusPulse 3s ease-in-out infinite alternate;
@@ -249,7 +249,7 @@
   content: '';
   position: absolute;
   inset: -3px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   pointer-events: none;
   border: 2px solid var(--pulse-color, rgba(255, 189, 89, 0.5));
   opacity: 0.9;
@@ -262,7 +262,7 @@
 }
 
 .ma-album-slot.epica.is-new {
-  --pulse-color: rgba(192, 132, 252, 0.5);
+  --pulse-color: color-mix(in srgb, var(--brand) 50%, transparent);
 }
 
 .ma-album-slot.lendaria.is-new {
@@ -296,7 +296,7 @@
 .ma-holo {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   z-index: 3;
   pointer-events: none;
   mix-blend-mode: overlay;
@@ -417,7 +417,7 @@
   position: absolute;
   inset: 0;
   z-index: 6;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   pointer-events: none;
 }
 
@@ -426,7 +426,7 @@
 .ma-zeus-flash {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   pointer-events: none;
 }
 
@@ -462,7 +462,7 @@
   margin: 8px auto;
   width: min(92%, 420px);
   aspect-ratio: 2 / 3;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   position: relative;
 }
@@ -471,7 +471,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .ma-card-info {
@@ -520,10 +520,10 @@
 .ma-sticker-slot {
   position: relative;
   aspect-ratio: 1 / 1;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: visible;
   background: linear-gradient(180deg, rgba(10, 18, 28, 0.62), rgba(10, 20, 30, 0.76));
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -544,7 +544,7 @@
   content: '';
   position: absolute;
   inset: -3px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   z-index: -1;
   opacity: 0;
   filter: blur(8px);
@@ -600,11 +600,11 @@
   position: absolute;
   top: 6px;
   left: 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   z-index: 2;
   transition: transform 0.45s ease;
   background: rgba(15, 35, 53, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--line-strong);
   color: #e6f1f8;
   font-weight: 800;
   font-size: 0.72rem;
@@ -640,7 +640,7 @@
 
 .ma-reveal-bar {
   width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(58, 88, 120, 0.9);
   background: #0f2435;
   color: #e8f1f8;
@@ -667,7 +667,7 @@
 .ma-sticker-card3d-inner {
   transform-style: preserve-3d;
   transition: transform 0.12s ease;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: visible;
   aspect-ratio: 1 / 1;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -730,11 +730,11 @@
   position: relative;
   width: min(96vw, 1240px);
   min-height: min(82vh, 820px);
-  border-radius: 16px;
-  border: 1px solid rgba(192, 132, 252, 0.34);
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--brand) 34%, transparent);
   background:
     linear-gradient(180deg, rgba(10, 18, 33, 0.98), rgba(8, 14, 27, 0.99)),
-    radial-gradient(100% 100% at 50% 0%, rgba(192, 132, 252, 0.1), transparent 65%);
+    radial-gradient(100% 100% at 50% 0%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 65%);
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55);
   padding: 16px;
   overflow: hidden;
@@ -757,8 +757,8 @@
 .ma-packfx-stage {
   position: relative;
   height: min(74vh, 690px);
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
   background:
     radial-gradient(130% 90% at 50% 0%, rgba(40, 70, 128, 0.34), transparent 66%),
     linear-gradient(180deg, rgba(8, 15, 28, 0.94), rgba(5, 10, 20, 0.98));
@@ -782,7 +782,7 @@
   top: 50%;
   width: 230px;
   height: 310px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   transform: translate(-50%, -56%) rotateX(10deg) rotateY(-8deg);
   background: #244a7a url('/uploads/figurinhas/pacote.png') center/cover no-repeat;
   border: 2px solid rgba(174, 193, 255, 0.5);
@@ -864,7 +864,7 @@
   position: relative;
   width: var(--card-w);
   height: var(--card-h);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   border: 0;
   padding: 0;
   cursor: pointer;
@@ -873,7 +873,7 @@
   transform-style: preserve-3d;
   opacity: 0;
   transform: translateY(38px) scale(0.96) rotateZ(var(--rot, 0deg));
-  animation: maPackCardIn 0.56s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation: maPackCardIn var(--dur-slow) var(--ease-snap) forwards;
 }
 
 .ma-packfx-card:hover {
@@ -884,7 +884,7 @@
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--dur-slow) var(--ease-snap);
 }
 
 .ma-packfx-card.is-revealed .ma-packfx-inner {
@@ -894,7 +894,7 @@
 .ma-packfx-face {
   position: absolute;
   inset: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   backface-visibility: hidden;
 }
@@ -953,7 +953,7 @@
 
 .ma-packfx-tag {
   padding: 4px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-lg);
   font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
@@ -1009,7 +1009,7 @@
 
 .ma-packfx-dup {
   width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   text-align: center;
   padding: 6px 8px;
   font-size: 12px;
@@ -1023,11 +1023,14 @@
   0% {
     transform: translate(-50%, -56%) rotateX(10deg) rotateY(-8deg);
   }
-  25% {
-    transform: translate(-50%, -56%) rotateX(10deg) rotateY(-2deg) translateZ(6px);
+  20% {
+    transform: translate(calc(-50% - 3px * var(--shake, 1)), -56%) rotateX(10deg) rotateY(calc(-2deg * var(--shake, 1))) rotateZ(calc(-1.5deg * var(--shake, 1))) translateZ(6px);
   }
-  50% {
-    transform: translate(-50%, -56%) rotateX(12deg) rotateY(8deg) translateZ(10px);
+  45% {
+    transform: translate(calc(-50% + 4px * var(--shake, 1)), -56%) rotateX(12deg) rotateY(calc(8deg * var(--shake, 1))) rotateZ(calc(2deg * var(--shake, 1))) translateZ(10px);
+  }
+  70% {
+    transform: translate(calc(-50% - 2px * var(--shake, 1)), -56%) rotateX(9deg) rotateY(calc(-5deg * var(--shake, 1))) translateZ(4px);
   }
   100% {
     transform: translate(-50%, -56%) rotateX(8deg) rotateY(-4deg);

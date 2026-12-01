@@ -2,7 +2,9 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Card } from '@/components/ui/Card'
 import PlayerSelect from '@/components/ui/PlayerSelect'
+import { PlayerCompare, type CompareStats } from '@/components/t3'
 import * as api from '@/services/api'
+import { CURRENT_SEASON_ID, parseSeasonId, SEASON_OPTIONS } from '@/config/season'
 
 /**
  * NOTA DE LAYOUT: o reset global de index.css (`* { margin: 0; padding: 0 }`)
@@ -11,9 +13,9 @@ import * as api from '@/services/api'
  * centralização usa `flex justify-center` — ambos funcionam. Padding vai inline.
  */
 
-const COLOR_A = '#22d3ee'
-const COLOR_B = '#fb923c'
-const COLOR_SEASON = '#f5c842'
+const COLOR_A = 'var(--ct-cyan)'
+const COLOR_B = 'var(--utility-orange)'
+const COLOR_SEASON = 'var(--gold)'
 
 const CARD_PAD = { padding: 22 }
 
@@ -67,7 +69,7 @@ function BarraComparativa({
         >
           {fmt(valorA, decimals)}
         </span>
-        <span className="font-rajdhani text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-white/40 text-center">
+        <span className="font-rajdhani text-[11px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink-muted)] text-center">
           {label}
         </span>
         <span
@@ -111,7 +113,7 @@ function PlacarLado({
           src={imagem}
           alt={nome}
           className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2"
-          style={{ borderColor: `${color}88`, boxShadow: `0 0 18px ${color}33` }}
+          style={{ borderColor: `color-mix(in srgb, ${color} 53%, transparent)`, boxShadow: `0 0 18px color-mix(in srgb, ${color} 20%, transparent)` }}
           onError={(e) => {
             ;(e.target as HTMLImageElement).style.visibility = 'hidden'
           }}
@@ -119,7 +121,7 @@ function PlacarLado({
       ) : (
         <span
           className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 flex items-center justify-center text-lg font-bold"
-          style={{ background: `${color}1a`, borderColor: `${color}88`, color }}
+          style={{ background: `color-mix(in srgb, ${color} 10%, transparent)`, borderColor: `color-mix(in srgb, ${color} 53%, transparent)`, color }}
         >
           {nome?.[0]?.toUpperCase() || '?'}
         </span>
@@ -149,7 +151,7 @@ function DuplaLabel({
   b?: api.ConfrontoJogador
   compact?: boolean
 }) {
-  const size = compact ? 'w-6 h-6 text-[10px]' : 'w-8 h-8 text-xs'
+  const size = compact ? 'w-6 h-6 text-[11px]' : 'w-8 h-8 text-xs'
   const render = (j?: api.ConfrontoJogador, fallback = '?') =>
     j?.imagem ? (
       <img
@@ -179,7 +181,7 @@ function DuplaLabel({
           compact ? 'text-xs' : 'text-sm'
         }`}
       >
-        {a?.nome || 'Jogador'} <span className="text-white/30">+</span>{' '}
+        {a?.nome || 'Jogador'} <span className="text-[var(--ink-muted)]">+</span>{' '}
         {b?.nome || 'Jogador'}
       </span>
     </div>
@@ -188,7 +190,7 @@ function DuplaLabel({
 
 /** Linha de aproveitamento (barra + %). */
 function AproveitamentoBar({ pct }: { pct: number }) {
-  const cor = pct >= 60 ? '#4ade80' : pct >= 45 ? COLOR_SEASON : '#fb7185'
+  const cor = pct >= 60 ? 'var(--positive)' : pct >= 45 ? COLOR_SEASON : '#fb7185'
   return (
     <div className="flex items-center gap-2 min-w-0">
       <div className="flex-1 h-2 rounded-full overflow-hidden bg-white/[0.06] min-w-[60px]">
@@ -239,7 +241,7 @@ function TimeAdversario({
                 }}
               />
             ) : (
-              <span className="w-4 h-4 rounded-full bg-white/15 flex items-center justify-center text-[8px] font-bold text-white/70">
+              <span className="w-4 h-4 rounded-full bg-white/15 flex items-center justify-center text-[11px] font-bold text-white/70">
                 {j?.nome?.[0]?.toUpperCase() || '?'}
               </span>
             )}
@@ -265,7 +267,7 @@ function HistoricoJogos({
 }) {
   if (jogos.length === 0) {
     return (
-      <span className="font-rajdhani text-xs text-white/30">
+      <span className="font-rajdhani text-xs text-[var(--ink-muted)]">
         Sem partidas registradas.
       </span>
     )
@@ -276,7 +278,7 @@ function HistoricoJogos({
         const resultado = j.empate
           ? { txt: 'EMPATE', cor: 'rgba(255,255,255,.45)', bg: 'rgba(255,255,255,.04)' }
           : j.venceu
-          ? { txt: 'VITÓRIA', cor: '#4ade80', bg: 'rgba(74,222,128,.08)' }
+          ? { txt: 'VITÓRIA', cor: 'var(--positive)', bg: 'color-mix(in srgb, var(--positive) 8%, transparent)' }
           : { txt: 'DERROTA', cor: '#fb7185', bg: 'rgba(251,113,133,.08)' }
         const temPlacar = j.placar_dupla != null && j.placar_adversario != null
         return (
@@ -286,13 +288,13 @@ function HistoricoJogos({
             style={{
               padding: '10px 12px',
               background: resultado.bg,
-              borderColor: `${resultado.cor}33`,
+              borderColor: `color-mix(in srgb, ${resultado.cor} 20%, transparent)`,
             }}
           >
             <div className="flex items-center gap-3 flex-wrap">
               <span
-                className="font-rajdhani text-[10px] font-black uppercase tracking-[0.12em] rounded px-2 py-0.5 shrink-0"
-                style={{ color: resultado.cor, background: `${resultado.cor}1f` }}
+                className="font-rajdhani text-[11px] font-black uppercase tracking-[0.12em] rounded px-2 py-0.5 shrink-0"
+                style={{ color: resultado.cor, background: `color-mix(in srgb, ${resultado.cor} 12%, transparent)` }}
               >
                 {resultado.txt}
               </span>
@@ -309,14 +311,14 @@ function HistoricoJogos({
                 {j.mapa}
               </span>
 
-              <span className="font-rajdhani text-[11px] text-white/30 ml-auto shrink-0">
+              <span className="font-rajdhani text-[11px] text-[var(--ink-muted)] ml-auto shrink-0">
                 {formatarData(j.data)}
               </span>
             </div>
 
             <div className="flex items-end justify-between gap-3 mt-2.5">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-rajdhani text-[10px] font-bold uppercase tracking-[0.12em] text-white/30 shrink-0">
+                <span className="font-rajdhani text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink-muted)] shrink-0">
                   vs
                 </span>
                 <TimeAdversario adversarios={j.adversarios} jogadorPorId={jogadorPorId} />
@@ -330,8 +332,8 @@ function HistoricoJogos({
                   style={{
                     padding: '5px 12px',
                     color: COLOR_A,
-                    borderColor: `${COLOR_A}55`,
-                    background: `${COLOR_A}14`,
+                    borderColor: `color-mix(in srgb, ${COLOR_A} 33%, transparent)`,
+                    background: `color-mix(in srgb, ${COLOR_A} 8%, transparent)`,
                   }}
                 >
                   Ver partida
@@ -368,7 +370,7 @@ function DuplaDetalheBox({
 
   if (isFetching) {
     return (
-      <p className="font-rajdhani text-xs text-white/35" style={{ padding: '12px 0' }}>
+      <p className="font-rajdhani text-xs text-[var(--ink-muted)]" style={{ padding: '12px 0' }}>
         Carregando…
       </p>
     )
@@ -386,7 +388,7 @@ function DuplaDetalheBox({
       className="flex flex-col gap-5 border-t border-white/[0.06]"
       style={{ paddingTop: 14, marginTop: 12 }}
     >
-      <p className="font-rajdhani text-xs text-white/45">
+      <p className="font-rajdhani text-xs text-[var(--ink-muted)]">
         Juntos:{' '}
         <span className="font-bold text-emerald-400">{data.vitorias} vitórias</span> e{' '}
         <span className="font-bold text-rose-400">{data.derrotas} derrotas</span> em{' '}
@@ -394,7 +396,7 @@ function DuplaDetalheBox({
       </p>
 
       <div className="flex flex-col gap-2.5">
-        <span className="font-rajdhani text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">
+        <span className="font-rajdhani text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink-muted)]">
           Histórico jogo a jogo
         </span>
         <HistoricoJogos
@@ -404,6 +406,38 @@ function DuplaDetalheBox({
         />
       </div>
     </div>
+  )
+}
+
+/** Comparação lado a lado (radar) com as médias da temporada de cada jogador. */
+function SeasonCompare({ seasonId, idA, idB, nomeA, nomeB }: {
+  seasonId: number; idA: number; idB: number; nomeA?: string; nomeB?: string
+}) {
+  const { data = [] } = useQuery({
+    queryKey: ['confrontos-stats-temporada', seasonId],
+    queryFn: () => api.listarJogadores({ seasonId }),
+  })
+  const toStats = (id: number, nome?: string): CompareStats | null => {
+    const j = (Array.isArray(data) ? data : []).find((x: any) => Number(x.id) === id)
+    if (!j) return null
+    const n = (v: unknown) => Number(v) || 0
+    const partidas = Math.max(1, n(j.qtd_partidas))
+    return {
+      name: nome || j.nome,
+      adr: n(j.adr),
+      kast: n(j.kast),
+      kd: n(j.mortes) > 0 ? n(j.kills) / n(j.mortes) : n(j.kills),
+      // Impact = (first kills + multi kills) por partida
+      impact: (n(j.first_kill) + n(j.multi_kill)) / partidas,
+    }
+  }
+  const a = toStats(idA, nomeA)
+  const b = toStats(idB, nomeB)
+  if (!a || !b) return null
+  return (
+    <Card style={CARD_PAD} title="Comparação de jogadores" sub={`Médias da temporada ${seasonId}`}>
+      <PlayerCompare a={a} b={b} colorA={COLOR_A} colorB={COLOR_B} />
+    </Card>
   )
 }
 
@@ -428,7 +462,7 @@ function DuplaSelecionadaResult({
 
   if (isFetching) {
     return (
-      <p className="text-center font-rajdhani text-sm text-white/35" style={{ padding: '20px 0' }}>
+      <p className="text-center font-rajdhani text-sm text-[var(--ink-muted)]" style={{ padding: '20px 0' }}>
         Calculando dupla…
       </p>
     )
@@ -442,14 +476,14 @@ function DuplaSelecionadaResult({
   }
   if (data.partidas === 0) {
     return (
-      <p className="text-center font-rajdhani text-sm text-white/35" style={{ padding: '20px 0' }}>
+      <p className="text-center font-rajdhani text-sm text-[var(--ink-muted)]" style={{ padding: '20px 0' }}>
         Esses jogadores nunca atuaram no mesmo time na Temporada {data.season_id}.
       </p>
     )
   }
 
   const cor =
-    data.aproveitamento >= 60 ? '#4ade80' : data.aproveitamento >= 45 ? COLOR_SEASON : '#fb7185'
+    data.aproveitamento >= 60 ? 'var(--positive)' : data.aproveitamento >= 45 ? COLOR_SEASON : '#fb7185'
 
   return (
     <div className="flex flex-col gap-5">
@@ -464,10 +498,10 @@ function DuplaSelecionadaResult({
         >
           {fmt(data.aproveitamento, 1)}%
         </span>
-        <span className="font-rajdhani text-[11px] uppercase tracking-[0.2em] text-white/35">
+        <span className="font-rajdhani text-[11px] uppercase tracking-[0.2em] text-[var(--ink-muted)]">
           de aproveitamento
         </span>
-        <p className="font-rajdhani text-xs text-white/45">
+        <p className="font-rajdhani text-xs text-[var(--ink-muted)]">
           <span className="font-bold text-emerald-400">{data.vitorias} vitórias</span> e{' '}
           <span className="font-bold text-rose-400">{data.derrotas} derrotas</span> em{' '}
           {data.partidas} {data.partidas === 1 ? 'jogo' : 'jogos'} juntos.
@@ -475,7 +509,7 @@ function DuplaSelecionadaResult({
       </div>
 
       <div className="flex flex-col gap-2.5">
-        <span className="font-rajdhani text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">
+        <span className="font-rajdhani text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink-muted)]">
           Histórico jogo a jogo
         </span>
         <HistoricoJogos
@@ -576,7 +610,7 @@ function DuplasView({
               style={{ maxWidth: 190, padding: '0 5px' }}
             >
               <span
-                className="font-rajdhani text-[10px] font-bold uppercase tracking-[0.2em] leading-4 text-center text-white/40"
+                className="font-rajdhani text-[11px] font-bold uppercase tracking-[0.2em] leading-4 text-center text-[var(--ink-muted)]"
                 style={{ marginBottom: 1 }}
               >
                 Mesmo time
@@ -591,14 +625,14 @@ function DuplasView({
                 style={
                   podeVerDupla
                     ? {
-                        background: `linear-gradient(135deg, ${COLOR_SEASON}, ${COLOR_SEASON}aa)`,
-                        borderColor: `${COLOR_SEASON}88`,
+                        background: `linear-gradient(135deg, ${COLOR_SEASON}, color-mix(in srgb, ${COLOR_SEASON} 67%, transparent))`,
+                        borderColor: `color-mix(in srgb, ${COLOR_SEASON} 53%, transparent)`,
                         color: '#12121a',
                       }
                     : {
                         background: 'rgba(255,255,255,.05)',
-                        borderColor: 'rgba(255,255,255,.1)',
-                        color: 'rgba(255,255,255,.3)',
+                        borderColor: 'var(--line)',
+                        color: 'var(--ink-muted)',
                       }
                 }
               >
@@ -633,7 +667,7 @@ function DuplasView({
       {/* ── Ranking das duplas ────────────────────────────────────── */}
       {isFetching ? (
         <Card style={CARD_PAD}>
-          <p className="text-center font-rajdhani text-sm text-white/35">
+          <p className="text-center font-rajdhani text-sm text-[var(--ink-muted)]">
             Carregando ranking de duplas…
           </p>
         </Card>
@@ -645,7 +679,7 @@ function DuplasView({
         </Card>
       ) : duplas.length === 0 ? (
         <Card style={CARD_PAD}>
-          <p className="text-center font-rajdhani text-sm text-white/35">
+          <p className="text-center font-rajdhani text-sm text-[var(--ink-muted)]">
             Nenhuma dupla com partidas suficientes nesta temporada.
           </p>
         </Card>
@@ -656,14 +690,14 @@ function DuplasView({
           <h2 className="font-rajdhani text-lg font-bold text-white">
             Duplas mais vitoriosas
           </h2>
-          <span className="font-rajdhani text-[11px] text-white/30">
+          <span className="font-rajdhani text-[11px] text-[var(--ink-muted)]">
             {filtradas.length} {filtradas.length === 1 ? 'dupla' : 'duplas'} · mín. 3 jogos juntos
           </span>
         </div>
 
         {/* Busca por jogador */}
         <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30 text-sm pointer-events-none">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] text-sm pointer-events-none">
             🔍
           </span>
           <input
@@ -675,14 +709,14 @@ function DuplasView({
             style={{
               padding: '0 12px 0 36px',
               background: 'rgba(255,255,255,.04)',
-              borderColor: 'rgba(255,255,255,.1)',
+              borderColor: 'var(--line)',
             }}
           />
           {busca && (
             <button
               type="button"
               onClick={() => handleBusca('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 text-sm cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] hover:text-white/60 text-sm cursor-pointer"
             >
               ✕
             </button>
@@ -690,7 +724,7 @@ function DuplasView({
         </div>
 
         {visiveis.length === 0 ? (
-          <p className="text-center font-rajdhani text-sm text-white/35" style={{ padding: '20px 0' }}>
+          <p className="text-center font-rajdhani text-sm text-[var(--ink-muted)]" style={{ padding: '20px 0' }}>
             Nenhuma dupla encontrada para “{busca}”.
           </p>
         ) : (
@@ -722,11 +756,11 @@ function DuplasView({
                     <div className="w-[130px] sm:w-[170px] shrink-0">
                       <AproveitamentoBar pct={d.aproveitamento} />
                     </div>
-                    <span className="hidden sm:inline font-rajdhani text-xs text-white/45 w-16 text-right shrink-0 tabular-nums">
+                    <span className="hidden sm:inline font-rajdhani text-xs text-[var(--ink-muted)] w-16 text-right shrink-0 tabular-nums">
                       {d.vitorias}V {d.derrotas}D
                     </span>
                     <span
-                      className="text-white/30 text-xs shrink-0 transition-transform"
+                      className="text-[var(--ink-muted)] text-xs shrink-0 transition-transform"
                       style={{ transform: aberta ? 'rotate(180deg)' : 'none' }}
                     >
                       ▾
@@ -764,13 +798,13 @@ function DuplasView({
               }`}
               style={{
                 color: 'white',
-                borderColor: 'rgba(255,255,255,.12)',
+                borderColor: 'var(--line-strong)',
                 background: 'rgba(255,255,255,.04)',
               }}
             >
               ← Anterior
             </button>
-            <span className="font-rajdhani text-xs text-white/45 tabular-nums">
+            <span className="font-rajdhani text-xs text-[var(--ink-muted)] tabular-nums">
               Página {paginaAtual} de {totalPaginas}
             </span>
             <button
@@ -787,7 +821,7 @@ function DuplasView({
               }`}
               style={{
                 color: 'white',
-                borderColor: 'rgba(255,255,255,.12)',
+                borderColor: 'var(--line-strong)',
                 background: 'rgba(255,255,255,.04)',
               }}
             >
@@ -810,7 +844,7 @@ export default function ConfrontosPage({
   setPage?: (page: 'partidas') => void
 }) {
   const [modo, setModo] = useState<Modo>('h2h')
-  const [seasonId, setSeasonId] = useState<number>(2)
+  const [seasonId, setSeasonId] = useState<number>(CURRENT_SEASON_ID)
 
   const handleVerPartida = useCallback(
     (codigo: number | string) => {
@@ -894,25 +928,19 @@ export default function ConfrontosPage({
       <div className="w-full flex flex-col gap-5" style={{ maxWidth: 980 }}>
         {/* ── Header ─────────────────────────────────────────────── */}
         <div
-          className="rounded-2xl border flex flex-col items-center gap-2 text-center"
-          style={{
-            padding: '26px 24px',
-            background:
-              'linear-gradient(135deg,rgba(34,211,238,.08) 0%,rgba(251,146,60,.07) 100%)',
-            borderColor: 'rgba(34,211,238,.2)',
-          }}
+          className="ma-hero ma-panel ma-chamfer flex flex-col items-center gap-2 text-center"
+          style={{ padding: '26px 24px' }}
         >
-          <span
-            className="font-rajdhani text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.25em]"
-            style={{ color: 'rgba(34,211,238,.7)' }}
-          >
-            ⚔ Temporada {seasonId}
+          <div className="ma-hero__grid" />
+          <div className="ma-hero__vignette" />
+          <span className="ma-eyebrow" style={{ ['--eyebrow-accent' as string]: 'var(--ct-cyan)' }}>
+            Temporada {seasonId}
           </span>
-          <h1 className="font-orbitron text-xl sm:text-2xl font-black text-white tracking-[0.12em]">
-            CONFRONTOS
+          <h1 className="ma-title m-0" style={{ fontSize: 'clamp(20px,3vw,26px)' }}>
+            CONFRONTOS <span className="kw">&amp; DUPLAS</span>
           </h1>
           <p
-            className="font-rajdhani text-xs sm:text-sm text-white/40"
+            className="font-rajdhani text-xs sm:text-sm text-[var(--ink-muted)]"
             style={{ maxWidth: 420 }}
           >
             {modo === 'h2h'
@@ -923,10 +951,7 @@ export default function ConfrontosPage({
 
         {/* ── Alternador de modo ─────────────────────────────────── */}
         <div className="flex justify-center">
-          <div
-            className="inline-flex rounded-xl border border-white/10 bg-white/[0.03]"
-            style={{ padding: 4 }}
-          >
+          <div className="ma-tabs" role="tablist">
             {(
               [
                 ['h2h', 'Confronto direto'],
@@ -938,16 +963,10 @@ export default function ConfrontosPage({
                 <button
                   key={value}
                   type="button"
+                  role="tab"
+                  aria-selected={ativo}
                   onClick={() => setModo(value)}
-                  className={`font-rajdhani text-xs sm:text-sm font-bold uppercase tracking-[0.1em] rounded-lg transition-all ${
-                    ativo ? 'text-[#12121a]' : 'text-white/45 hover:text-white/70'
-                  }`}
-                  style={{
-                    padding: '8px 16px',
-                    background: ativo
-                      ? `linear-gradient(135deg, ${COLOR_SEASON}, ${COLOR_SEASON}aa)`
-                      : 'transparent',
-                  }}
+                  className="ma-tab"
                 >
                   {label}
                 </button>
@@ -988,8 +1007,8 @@ export default function ConfrontosPage({
                 style={{ maxWidth: 190 }}
               >
                 <span
-                  className="font-rajdhani text-[10px] font-bold uppercase tracking-[0.2em] leading-4 text-center"
-                  style={{ color: `${COLOR_SEASON}b3` }}
+                  className="font-rajdhani text-[11px] font-bold uppercase tracking-[0.2em] leading-4 text-center"
+                  style={{ color: `color-mix(in srgb, ${COLOR_SEASON} 70%, transparent)` }}
                 >
                   Temporada
                 </span>
@@ -998,17 +1017,18 @@ export default function ConfrontosPage({
                   <select
                     value={seasonId}
                     onChange={(e) =>
-                      handleTrocarTemporada(Number(e.target.value) === 1 ? 1 : 2)
+                      handleTrocarTemporada(parseSeasonId(e.target.value))
                     }
                     className="w-full h-12 rounded-xl border text-sm text-white font-rajdhani font-bold text-center outline-none cursor-pointer"
                     style={{
                       padding: '0 10px',
                       background: 'rgba(255,255,255,.05)',
-                      borderColor: `${COLOR_SEASON}59`,
+                      borderColor: `color-mix(in srgb, ${COLOR_SEASON} 35%, transparent)`,
                     }}
                   >
-                    <option value={2}>Temporada 2</option>
-                    <option value={1}>Temporada 1</option>
+                    {SEASON_OPTIONS.map((season) => (
+                      <option key={season.id} value={season.id}>{season.label}</option>
+                    ))}
                   </select>
 
                   <button
@@ -1023,14 +1043,14 @@ export default function ConfrontosPage({
                     style={
                       podeComparar
                         ? {
-                            background: `linear-gradient(135deg, ${COLOR_SEASON}, ${COLOR_SEASON}aa)`,
-                            borderColor: `${COLOR_SEASON}88`,
+                            background: `linear-gradient(135deg, ${COLOR_SEASON}, color-mix(in srgb, ${COLOR_SEASON} 67%, transparent))`,
+                            borderColor: `color-mix(in srgb, ${COLOR_SEASON} 53%, transparent)`,
                             color: '#12121a',
                           }
                         : {
                             background: 'rgba(255,255,255,.05)',
-                            borderColor: 'rgba(255,255,255,.1)',
-                            color: 'rgba(255,255,255,.3)',
+                            borderColor: 'var(--line)',
+                            color: 'var(--ink-muted)',
                           }
                     }
                   >
@@ -1070,7 +1090,7 @@ export default function ConfrontosPage({
 
                 {resultado.confrontos === 0 ? (
                   <p
-                    className="text-center font-rajdhani text-sm text-white/35"
+                    className="text-center font-rajdhani text-sm text-[var(--ink-muted)]"
                     style={{ padding: '28px 0' }}
                   >
                     Esses jogadores nunca se enfrentaram na Temporada{' '}
@@ -1094,12 +1114,12 @@ export default function ConfrontosPage({
                         <span className="font-orbitron text-sm sm:text-base text-white/25 tracking-widest">
                           VS
                         </span>
-                        <span className="font-rajdhani text-[11px] text-white/45 text-center whitespace-nowrap">
+                        <span className="font-rajdhani text-[11px] text-[var(--ink-muted)] text-center whitespace-nowrap">
                           {resultado.confrontos} confronto
                           {resultado.confrontos === 1 ? '' : 's'}
                         </span>
                         {resultado.empates > 0 && (
-                          <span className="font-rajdhani text-[10px] text-white/30 text-center">
+                          <span className="font-rajdhani text-[11px] text-[var(--ink-muted)] text-center">
                             {resultado.empates} sem vencedor
                           </span>
                         )}
@@ -1142,7 +1162,7 @@ export default function ConfrontosPage({
                     </div>
 
                     <p
-                      className="font-rajdhani text-[11px] leading-relaxed text-white/30 text-center"
+                      className="font-rajdhani text-[11px] leading-relaxed text-[var(--ink-muted)] text-center"
                       style={{ maxWidth: 420 }}
                     >
                       As kills mostradas são o total de cada jogador nas partidas de
@@ -1152,6 +1172,14 @@ export default function ConfrontosPage({
                 )}
               </div>
             </Card>
+
+            <SeasonCompare
+              seasonId={comparacao!.seasonId}
+              idA={comparacao!.jogadorA}
+              idB={comparacao!.jogadorB}
+              nomeA={infoA?.nome}
+              nomeB={infoB?.nome}
+            />
 
             {resultado.partidas.length > 0 && (
               <Card style={CARD_PAD}>
@@ -1163,7 +1191,7 @@ export default function ConfrontosPage({
                   <div className="flex flex-col gap-2">
                     {/* Cabeçalho só no desktop; no mobile cada linha vira cartão. */}
                     <div
-                      className="hidden md:grid grid-cols-[100px_minmax(0,1fr)_minmax(0,1fr)_72px_72px] gap-4 font-rajdhani text-[9px] font-bold uppercase tracking-[0.15em] text-white/25"
+                      className="hidden md:grid grid-cols-[100px_minmax(0,1fr)_minmax(0,1fr)_72px_72px] gap-4 font-rajdhani text-[11px] font-bold uppercase tracking-[0.15em] text-white/25"
                       style={{ padding: '0 14px' }}
                     >
                       <span>Data</span>
@@ -1200,7 +1228,7 @@ export default function ConfrontosPage({
                             className="font-rajdhani text-xs font-bold truncate col-span-2 md:col-span-1"
                             style={{ color: vencedor.cor }}
                           >
-                            <span className="md:hidden text-white/30 font-normal">
+                            <span className="md:hidden text-[var(--ink-muted)] font-normal">
                               Vencedor:{' '}
                             </span>
                             {vencedor.nome}
@@ -1210,7 +1238,7 @@ export default function ConfrontosPage({
                             className="font-orbitron text-xs tabular-nums md:text-right"
                             style={{ color: COLOR_A }}
                           >
-                            <span className="md:hidden text-white/30 font-rajdhani">
+                            <span className="md:hidden text-[var(--ink-muted)] font-rajdhani">
                               Kills 1:{' '}
                             </span>
                             {fmt(Number(p.kills_a || 0))}
@@ -1220,7 +1248,7 @@ export default function ConfrontosPage({
                             className="font-orbitron text-xs tabular-nums text-right"
                             style={{ color: COLOR_B }}
                           >
-                            <span className="md:hidden text-white/30 font-rajdhani">
+                            <span className="md:hidden text-[var(--ink-muted)] font-rajdhani">
                               Kills 2:{' '}
                             </span>
                             {fmt(Number(p.kills_b || 0))}

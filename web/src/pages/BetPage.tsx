@@ -38,8 +38,8 @@
 //   odd: number
 // }
 // 
-// const GREEN = '#4ade80'
-// const RED = '#f87171'
+// const GREEN = 'var(--positive)'
+// const RED = 'var(--negative)'
 // const GOLD = '#facc15'
 // 
 // function fmtOdd(odd: number) {
@@ -55,9 +55,9 @@
 //         bottom: 32,
 //         left: '50%',
 //         transform: 'translateX(-50%)',
-//         background: type === 'ok' ? 'rgba(74,222,128,.15)' : 'rgba(248,113,113,.15)',
+//         background: type === 'ok' ? 'color-mix(in srgb, var(--positive) 15%, transparent)' : 'color-mix(in srgb, var(--negative) 15%, transparent)',
 //         border: `1px solid ${type === 'ok' ? GREEN : RED}`,
-//         borderRadius: 10,
+//         borderRadius: 'var(--radius-md)',
 //         padding: '12px 24px',
 //         color: type === 'ok' ? GREEN : RED,
 //         fontFamily: "'Rajdhani',sans-serif",
@@ -92,7 +92,7 @@
 //       style={{
 //         minWidth: 74,
 //         border: `1px solid ${ativo ? GREEN : 'rgba(255,255,255,0.1)'}`,
-//         background: ativo ? 'rgba(74,222,128,.18)' : 'rgba(255,255,255,0.04)',
+//         background: ativo ? 'color-mix(in srgb, var(--positive) 18%, transparent)' : 'rgba(255,255,255,0.04)',
 //         cursor: disabled ? 'not-allowed' : 'pointer',
 //         opacity: disabled ? 0.45 : 1,
 //       }}
@@ -147,7 +147,7 @@
 //               <div
 //                 key={j.jogador_id}
 //                 className="flex items-center gap-3 py-2 px-2 rounded-lg"
-//                 style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}
+//                 style={{ borderBottom: '1px solid var(--line)' }}
 //               >
 //                 <div className="flex items-center gap-2 min-w-[170px]">
 //                   {j.imagem ? (
@@ -157,7 +157,7 @@
 //                   )}
 //                   <div className="flex flex-col">
 //                     <span className="text-sm text-white font-semibold leading-tight">{j.nome}</span>
-//                     <span className="text-[10px] text-white/40 leading-tight">
+//                     <span className="text-[11px] text-[var(--ink-muted)] leading-tight">
 //                       Time {j.time} · média {Number(j[mediaKey] ?? 0)}
 //                     </span>
 //                   </div>
@@ -200,7 +200,7 @@
 //   return (
 //     <div
 //       className="rounded-xl p-4 flex flex-col gap-2"
-//       style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid rgba(255,255,255,0.08)` }}
+//       style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid var(--line)` }}
 //     >
 //       <div className="flex items-center justify-between">
 //         <span className="text-xs text-white/50">
@@ -221,7 +221,7 @@
 //               {CATEGORIA_LABEL[s.categoria] || s.categoria}
 //               {s.jogador_nome ? ` · ${s.jogador_nome}` : ''} — {s.faixa}
 //               {liquidada && s.valor_real !== null && s.valor_real !== undefined ? (
-//                 <span className="text-white/40"> (real: {s.valor_real})</span>
+//                 <span className="text-[var(--ink-muted)]"> (real: {s.valor_real})</span>
 //               ) : null}
 //             </span>
 //           </div>
@@ -371,12 +371,12 @@
 //         <Card className="!p-5">
 //           <div className="flex flex-wrap items-center justify-between gap-3">
 //             <div className="flex flex-col">
-//               <span className="text-xs text-white/40 tracking-widest">{bet.codigo}</span>
+//               <span className="text-xs text-[var(--ink-muted)] tracking-widest">{bet.codigo}</span>
 //               <span
 //                 className="text-xl font-bold text-white"
 //                 style={{ fontFamily: "'Rajdhani',sans-serif" }}
 //               >
-//                 {bet.nome_time_a} <span className="text-white/40">vs</span> {bet.nome_time_b}
+//                 {bet.nome_time_a} <span className="text-[var(--ink-muted)]">vs</span> {bet.nome_time_b}
 //               </span>
 //               <span className="text-sm text-white/50">Mapa: {bet.mapa}</span>
 //             </div>
@@ -404,7 +404,7 @@
 //           {souParticipante && (
 //             <div
 //               className="mt-3 rounded-lg px-4 py-2 text-sm font-semibold"
-//               style={{ background: 'rgba(248,113,113,.12)', border: `1px solid ${RED}`, color: RED }}
+//               style={{ background: 'color-mix(in srgb, var(--negative) 12%, transparent)', border: `1px solid ${RED}`, color: RED }}
 //             >
 //               Você está nesta partida — jogadores da partida não podem apostar.
 //             </div>
@@ -444,7 +444,7 @@
 //                     className="flex-1 min-w-[200px] rounded-xl px-4 py-3 flex items-center justify-between"
 //                     style={{
 //                       border: `1px solid ${atual ? GREEN : 'rgba(255,255,255,0.1)'}`,
-//                       background: atual ? 'rgba(74,222,128,.15)' : 'rgba(255,255,255,0.04)',
+//                       background: atual ? 'color-mix(in srgb, var(--positive) 15%, transparent)' : 'rgba(255,255,255,0.04)',
 //                       cursor: podeApostar ? 'pointer' : 'not-allowed',
 //                       opacity: podeApostar ? 1 : 0.5,
 //                     }}
@@ -520,7 +520,7 @@
 //             width: 340,
 //             maxWidth: 'calc(100vw - 32px)',
 //             background: 'rgba(15,20,18,0.97)',
-//             border: `1px solid rgba(74,222,128,.35)`,
+//             border: `1px solid color-mix(in srgb, var(--positive) 35%, transparent)`,
 //             boxShadow: '0 8px 40px rgba(0,0,0,.6)',
 //             zIndex: 250,
 //             backdropFilter: 'blur(14px)',
@@ -529,7 +529,7 @@
 //           <button
 //             className="w-full flex items-center justify-between px-4 py-3"
 //             onClick={() => setSlipAberto((v) => !v)}
-//             style={{ background: 'rgba(74,222,128,.12)', cursor: 'pointer' }}
+//             style={{ background: 'color-mix(in srgb, var(--positive) 12%, transparent)', cursor: 'pointer' }}
 //           >
 //             <span className="font-bold text-white text-sm">
 //               <span
@@ -550,7 +550,7 @@
 //                   <div className="flex items-start gap-2">
 //                     <button
 //                       onClick={() => toggleSelecao(s)}
-//                       className="text-white/40 hover:text-white"
+//                       className="text-[var(--ink-muted)] hover:text-white"
 //                       style={{ cursor: 'pointer', lineHeight: 1 }}
 //                     >
 //                       ✕
@@ -572,7 +572,7 @@
 // 
 //               <div
 //                 className="flex items-center justify-between pt-2 mt-1"
-//                 style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}
+//                 style={{ borderTop: '1px solid var(--line)' }}
 //               >
 //                 <span className="text-xs text-white/60">Multiplicador total</span>
 //                 <span className="font-bold text-lg" style={{ color: GREEN }}>
@@ -587,7 +587,7 @@
 //                   value={valor}
 //                   onChange={(e) => setValor(e.target.value)}
 //                   className="flex-1 rounded-lg px-3 py-2 text-sm text-white outline-none"
-//                   style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}
+//                   style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--line-strong)' }}
 //                   placeholder="Valor (gold)"
 //                 />
 //                 <span className="text-xs text-white/50">saldo: {gold}</span>

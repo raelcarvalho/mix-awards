@@ -37,6 +37,9 @@ export default class Partidas extends BaseModel {
   @column()
   public season_id?: number;
 
+  @column({ prepare: (v: any) => (v == null ? null : JSON.stringify(v)) })
+  public rounds?: any[] | null;
+
   @manyToMany(() => Jogadores, {
     pivotTable: "tb_partidas_jogadores",
     localKey: "id",

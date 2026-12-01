@@ -1,10 +1,17 @@
-﻿import { useMemo } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Card } from '@/components/ui/Card'
+import { sanitizeRounds } from '@/lib/rounds'
+import { Eyebrow, KillFeed, KillEvent, RollingNumber, ScrambleText, Skeleton, TiltCard } from '@/components/t3'
+
+/** Banner "Nova temporada" em gold por 7 dias a partir do lançamento da T3 */
+const T3_LAUNCH = new Date('2026-11-23T00:00:00-03:00').getTime()
+const isNewSeasonWindow = () => Date.now() - T3_LAUNCH < 7 * 24 * 60 * 60 * 1000
+import { Card, trackSpotlight } from '@/components/ui/Card'
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar'
 import { useAuth } from '@/hooks/useAuth'
-import { useAnimIn, useCounter } from '@/hooks/useCounter'
+import { prefersReducedMotion, useAnimIn, useCounter } from '@/hooks/useCounter'
 import * as api from '@/services/api'
+import { CURRENT_SEASON_ID } from '@/config/season'
 
 interface Jogador {
   id: number
@@ -31,6 +38,7 @@ interface Partida {
   resultado_time1?: number | string
   resultado_time2?: number | string
   partida_ganha?: boolean | number | string
+  rounds?: Array<{ w?: string; side?: string; mode?: string; alive?: number }> | null
 }
 
 type AlbumFigurinha = {
@@ -53,6 +61,10 @@ type MapStat = {
   winRate: number
   color: string
   image: string
+  /** rounds vencidos por lado, somados de todas as partidas do mapa que têm rounds salvos */
+  ctRounds: number
+  trRounds: number
+  matchesWithRounds: number
 }
 
 type RankingEntry = {
@@ -82,8 +94,8 @@ type OnlinePlayer = {
   lastSeen?: string
 }
 
-const MAP_COLORS = ['#22d3ee', '#fb923c', '#f5c842', '#c084fc', '#4ade80']
-const RANK_COLORS = ['#f5c842', '#22d3ee', '#c084fc', '#4ade80', '#fb923c']
+const MAP_COLORS = ['var(--utility-orange)'] // T3: % de pick de mapa = utility-orange
+const RANK_COLORS = ['var(--gold)', 'var(--rarity-normal)', 'var(--utility-orange)', 'var(--brand)', 'var(--brand)'] // ouro, prata, bronze
 
 function fmtInt(n: number) {
   return Number.isFinite(n) ? n.toLocaleString('pt-BR') : '0'
@@ -178,197 +190,116 @@ function HomeStatCard({ stat, delay }: { stat: HomeStat; delay: number }) {
   const ready = useAnimIn(delay)
   const scaled = stat.suffix === 'K' ? Math.round((stat.value / 1000) * 10) : stat.value
   const val = useCounter(scaled, ready)
-
   const display =
-    stat.suffix === 'K'
-      ? `${(val / 10).toFixed(1)}K`
-      : stat.suffix === '%'
-      ? `${val}%`
-      : fmtInt(val)
-
+    stat.suffix === 'K' ? `${(val / 10).toFixed(1)}K` : stat.suffix === '%' ? `${val}%` : fmtInt(val)
+  // Número em ink; só Gold usa gold. Barra de 2px na cor do papel; progresso real quando houver (álbum).
+  const isGold = stat.color === 'var(--gold)'
   return (
-    <div
-      style={{
-        background: 'rgba(255,255,255,.03)',
-        border: `1px solid ${stat.color}28`,
-        borderRadius: 14,
-        padding: '18px 20px',
-        position: 'relative',
-        overflow: 'hidden',
-        transition: 'transform .2s, border-color .2s',
-        cursor: 'default',
-        opacity: ready ? 1 : 0,
-        transform: ready ? 'translateY(0)' : 'translateY(10px)',
-        transitionProperty: 'opacity,transform,border-color',
-      }}
-      onMouseEnter={(e) => {
-        const el = e.currentTarget as HTMLElement
-        el.style.borderColor = `${stat.color}60`
-        el.style.transform = 'translateY(-2px)'
-      }}
-      onMouseLeave={(e) => {
-        const el = e.currentTarget as HTMLElement
-        el.style.borderColor = `${stat.color}28`
-        el.style.transform = 'translateY(0)'
-      }}
-    >
-      <div
-        style={{
-          position: 'absolute',
-          top: -16,
-          right: -16,
-          width: 72,
-          height: 72,
-          borderRadius: '50%',
-          background: `radial-gradient(circle,${stat.color}18 0%,transparent 70%)`,
-          pointerEvents: 'none',
-        }}
-      />
+    <div className="ma-card ma-chamfer ma-stat-card" onMouseMove={trackSpotlight}
+      style={{ ['--role' as string]: stat.color, opacity: ready ? 1 : 0, transition: 'opacity var(--dur-slow) var(--ease-snap), transform var(--dur-fast) ease-out, border-color var(--dur-fast)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-        <span
-          style={{
-            fontSize: 10,
-            color: 'rgba(255,255,255,.4)',
-            letterSpacing: 2,
-            textTransform: 'uppercase',
-            fontFamily: "'Rajdhani',sans-serif",
-            fontWeight: 700,
-          }}
-        >
-          {stat.label}
-        </span>
+        <span className="ma-eyebrow" style={{ ['--eyebrow-accent' as string]: stat.color }}>{stat.label}</span>
         <span style={{ fontSize: 20 }}>{stat.icon}</span>
       </div>
-      <div
-        style={{
-          fontFamily: "'Orbitron',monospace",
-          fontSize: 26,
-          fontWeight: 700,
-          color: '#fff',
-          lineHeight: 1,
-          marginBottom: 5,
-        }}
-      >
-        {display}
-      </div>
-      <div style={{ fontSize: 11, color: stat.color, fontWeight: 700, fontFamily: "'Rajdhani',sans-serif" }}>
-        {stat.sub}
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          height: 2,
-          width: '40%',
-          background: `linear-gradient(90deg,${stat.color},transparent)`,
-        }}
-      />
+      <div className="ma-stat" style={{ color: isGold ? 'var(--gold)' : 'var(--ink)', marginBottom: 4 }}>{display}</div>
+      <div style={{ fontSize: 13, color: 'var(--ink-muted)', fontWeight: 600 }}>{stat.sub}</div>
+      <div className="ma-stat-card__bar" style={stat.suffix === '%' ? { right: 'auto', width: `${Math.min(100, stat.value)}%` } : undefined} />
     </div>
   )
 }
 
-function MapPanel({ maps }: { maps: MapStat[] }) {
-  const max = Math.max(1, ...maps.map((m) => m.matches))
-
+function MapDomainCard({ m, onOpen }: { m: MapStat; onOpen: () => void }) {
+  const total = m.ctRounds + m.trRounds
+  const ct = total > 0 ? Math.round((m.ctRounds / total) * 100) : 0
+  const tr = total > 0 ? 100 - ct : 0
   return (
-    <Card
-      title="Mapas Mais Jogados"
-      titleStyle={{ paddingLeft: 5, marginTop: 2 }}
-      style={{ minHeight: 392 }}
+    <button
+      type="button"
+      onClick={onOpen}
+      className="ma-card ma-map-card"
+      onMouseMove={trackSpotlight}
+      aria-label={`${m.name}: ${total ? `${ct}% CT, ${tr}% TR em ${total} rounds` : 'sem rounds registrados'}. Abrir partidas`}
+      style={{ padding: 0, overflow: 'hidden', textAlign: 'left', cursor: 'pointer', color: 'inherit', borderRadius: 'var(--radius-md)' }}
     >
+      <div style={{ position: 'relative', height: 142, overflow: 'hidden' }}>
+        <img
+          src={m.image}
+          alt=""
+          className="ma-map-thumb"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          onError={(e) => { ;(e.currentTarget as HTMLImageElement).src = '/uploads/mapas/de_ancient.png' }}
+        />
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, var(--bg-panel) 0%, transparent 60%)' }} />
+        <span className="ma-title" style={{ position: 'absolute', left: 14, bottom: 10, fontSize: 20 }}>
+          {m.name.replace(/^de_/i, '')}
+        </span>
+        <span className="ma-mono" style={{ position: 'absolute', right: 12, bottom: 12, color: 'var(--ink-muted)', fontSize: 12 }}>
+          {m.matches} {m.matches === 1 ? 'partida' : 'partidas'}
+        </span>
+      </div>
+      <div style={{ padding: '10px 14px 13px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 7 }}>
+          <span className="ma-eyebrow ma-eyebrow--plain" style={{ letterSpacing: '.1em' }}>Rounds vencidos</span>
+          <span className="ma-eyebrow ma-eyebrow--plain" style={{ letterSpacing: '.1em' }}>CT × TR</span>
+        </div>
+        {total > 0 ? (
+          <>
+            <div style={{ display: 'flex', gap: 2, height: 5 }}>
+              <span style={{ width: `${ct}%`, background: 'var(--ct-cyan)', borderRadius: 'var(--radius-full) 0 0 var(--radius-full)', transition: 'width var(--dur-slow) var(--ease-snap)' }} />
+              <span style={{ flex: 1, background: 'var(--utility-orange)', borderRadius: '0 var(--radius-full) var(--radius-full) 0' }} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7 }}>
+              <span className="ma-mono" style={{ color: 'var(--ct-cyan)', fontSize: 12 }}>{ct}% CT</span>
+              <span className="ma-mono" style={{ color: 'var(--ink-faint)', fontSize: 11 }}>
+                {total} rounds{m.matchesWithRounds < m.matches ? ` · ${m.matchesWithRounds}/${m.matches} partidas` : ''}
+              </span>
+              <span className="ma-mono" style={{ color: 'var(--utility-orange)', fontSize: 12 }}>{tr}% TR</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ height: 5, background: 'var(--bg-raised)', borderRadius: 'var(--radius-full)' }} />
+            <div className="ma-mono" style={{ marginTop: 7, color: 'var(--ink-faint)', fontSize: 12 }}>Sem rounds registrados</div>
+          </>
+        )}
+      </div>
+    </button>
+  )
+}
+
+function MapPanel({ maps, setPage }: { maps: MapStat[]; setPage: (p: any) => void }) {
+  return (
+    <section>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+        <div>
+          <span className="ma-eyebrow">Domínio de mapas</span>
+          <h2 className="ma-title" style={{ fontSize: 'clamp(18px, 1.9vw, 23px)', margin: '6px 0 0' }}>
+            Mapas <span className="kw">em destaque</span>
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPage('partidas')}
+          style={{ background: 'none', border: 'none', color: 'var(--brand)', font: '700 13px var(--font-ui)', letterSpacing: '.04em', cursor: 'pointer', padding: '6px 0' }}
+        >
+          ABRIR PARTIDAS →
+        </button>
+      </div>
       {maps.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: 20, color: 'rgba(255,255,255,.3)', fontFamily: "'Rajdhani',sans-serif" }}>
+        <div className="ma-panel" style={{ padding: 20, textAlign: 'center', color: 'var(--ink-muted)', borderRadius: 'var(--radius-lg)' }}>
           Nenhuma partida importada para calcular mapas.
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 11, paddingLeft: 5 }}>
+        <div className="ma-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 13 }}>
           {maps.map((m) => (
-            <div key={m.name}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                  <img
-                    src={m.image}
-                    alt={m.name}
-                    style={{
-                      width: 75,
-                      height: 45,
-                      borderRadius: 5,
-                      objectFit: 'cover',
-                      border: '1px solid rgba(255,255,255,.18)',
-                      flexShrink: 0,
-                    }}
-                    onError={(e) => {
-                      ;(e.currentTarget as HTMLImageElement).src = '/uploads/mapas/de_ancient.png'
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: '#fff',
-                      fontFamily: "'Rajdhani',sans-serif",
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {m.name}
-                  </span>
-                </div>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '88px 44px',
-                    gap: 12,
-                    alignItems: 'center',
-                    justifyItems: 'end',
-                    flexShrink: 0,
-                    paddingRight: 5,
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: 'rgba(255,255,255,.35)',
-                      fontFamily: "'Rajdhani',sans-serif",
-                      textAlign: 'right',
-                      width: '100%',
-                    }}
-                  >
-                    {fmtInt(m.matches)} partidas
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 700,
-                      fontFamily: "'Orbitron',monospace",
-                      color: m.winRate >= 60 ? '#4ade80' : m.winRate >= 50 ? '#f5c842' : '#fb923c',
-                      textAlign: 'right',
-                      width: '100%',
-                    }}
-                  >
-                    {m.winRate}%
-                  </span>
-                </div>
-              </div>
-              <div style={{ height: 5, background: 'rgba(255,255,255,.06)', borderRadius: 3, overflow: 'hidden' }}>
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${(m.matches / max) * 100}%`,
-                    background: `linear-gradient(90deg,${m.color},${m.color}66)`,
-                    borderRadius: 3,
-                    boxShadow: `0 0 6px ${m.color}55`,
-                    transition: 'width 1s cubic-bezier(.2,.8,.2,1)',
-                  }}
-                />
-              </div>
-            </div>
+            <MapDomainCard key={m.name} m={m} onOpen={() => setPage('partidas')} />
           ))}
         </div>
       )}
-    </Card>
+      <p style={{ marginTop: 10, fontSize: 12, color: 'var(--ink-faint)', fontWeight: 600 }}>
+        Percentual de rounds vencidos por cada lado, somando os rounds registrados das partidas da temporada.
+      </p>
+    </section>
   )
 }
 
@@ -383,11 +314,11 @@ function RankingPanel({ ranking, setPage }: { ranking: RankingEntry[]; setPage: 
           onClick={() => setPage('ranking')}
           style={{
             background: 'transparent',
-            border: '1px solid #f5c84233',
-            color: '#f5c842',
-            borderRadius: 6,
+            border: '1px solid color-mix(in srgb, var(--gold) 20%, transparent)',
+            color: 'var(--gold)',
+            borderRadius: 'var(--radius-sm)',
             padding: '4px 10px',
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: 700,
             cursor: 'pointer',
             fontFamily: "'Rajdhani',sans-serif",
@@ -399,7 +330,7 @@ function RankingPanel({ ranking, setPage }: { ranking: RankingEntry[]; setPage: 
       }
     >
       {ranking.length < 3 ? (
-        <div style={{ textAlign: 'center', padding: 20, color: 'rgba(255,255,255,.3)', fontFamily: "'Rajdhani',sans-serif" }}>
+        <div style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)', fontFamily: "'Rajdhani',sans-serif" }}>
           Ranking insuficiente para montar o pódio.
         </div>
       ) : (
@@ -410,7 +341,7 @@ function RankingPanel({ ranking, setPage }: { ranking: RankingEntry[]; setPage: 
               const heights = [64, 84, 54]
               return (
                 <div key={p.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                  {isCenter && <span style={{ fontSize: 16 }}>👑</span>}
+                  {isCenter && <span className="ma-crown-drop" style={{ fontSize: 18, color: 'var(--gold)' }}>♛</span>}
                   <PlayerAvatar
                     nome={p.name}
                     imagem={p.imagem}
@@ -420,8 +351,8 @@ function RankingPanel({ ranking, setPage }: { ranking: RankingEntry[]; setPage: 
                   />
                   <div
                     style={{
-                      fontSize: 9,
-                      color: 'rgba(255,255,255,.55)',
+                      fontSize: 11,
+                      color: 'var(--ink-muted)',
                       textAlign: 'center',
                       maxWidth: 72,
                       fontFamily: "'Rajdhani',sans-serif",
@@ -432,12 +363,12 @@ function RankingPanel({ ranking, setPage }: { ranking: RankingEntry[]; setPage: 
                   </div>
                   <div
                     style={{
-                      background: `${p.color}18`,
-                      border: `1px solid ${p.color}33`,
-                      borderRadius: 5,
+                      background: `color-mix(in srgb, ${p.color} 9%, transparent)`,
+                      border: `1px solid color-mix(in srgb, ${p.color} 20%, transparent)`,
+                      borderRadius: 'var(--radius-sm)',
                       padding: '2px 7px',
                       fontFamily: "'Orbitron',monospace",
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: 700,
                       color: p.color,
                     }}
@@ -445,19 +376,22 @@ function RankingPanel({ ranking, setPage }: { ranking: RankingEntry[]; setPage: 
                     {fmtInt(p.pts)}
                   </div>
                   <div
+                    className="ma-podium-rise"
                     style={{
                       width: 46,
                       height: heights[pi],
-                      background: `linear-gradient(180deg,${p.color}28,${p.color}0a)`,
-                      border: `1px solid ${p.color}28`,
+                      background: `linear-gradient(180deg,color-mix(in srgb, ${p.color} 16%, transparent),color-mix(in srgb, ${p.color} 4%, transparent))`,
+                      border: `1px solid color-mix(in srgb, ${p.color} 16%, transparent)`,
                       borderBottom: 'none',
-                      borderRadius: '4px 4px 0 0',
+                      borderRadius: 'var(--radius-xs) var(--radius-xs) 0 0',
+                      animationDelay: `${pi * 80}ms`,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       fontSize: 14,
                       fontWeight: 900,
-                      color: `${p.color}66`,
+                      color: p.color,
+                      fontFamily: 'var(--font-display)',
                     }}
                   >
                     {p.pos}
@@ -470,21 +404,23 @@ function RankingPanel({ ranking, setPage }: { ranking: RankingEntry[]; setPage: 
           {ranking.slice(3).map((p) => (
             <div
               key={p.id}
+              className="ma-rank-row ma-crosshair"
+              onClick={() => setPage('ranking')}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
                 padding: '7px 12px',
-                borderRadius: 8,
+                borderRadius: 'var(--radius-sm)',
                 marginBottom: 4,
-                background: 'rgba(255,255,255,.03)',
-                border: '1px solid rgba(255,255,255,.05)',
+                background: 'var(--bg-raised)',
+                border: '1px solid var(--line)',
               }}
             >
               <span
                 style={{
                   fontSize: 11,
-                  color: 'rgba(255,255,255,.25)',
+                  color: 'var(--ink-faint)',
                   width: 18,
                   textAlign: 'center',
                   fontWeight: 700,
@@ -493,17 +429,17 @@ function RankingPanel({ ranking, setPage }: { ranking: RankingEntry[]; setPage: 
                 #{p.pos}
               </span>
               <PlayerAvatar nome={p.name} imagem={p.imagem} color={p.color} size={28} />
-              <div style={{ flex: 1, fontSize: 12, fontWeight: 700, color: '#fff', fontFamily: "'Rajdhani',sans-serif" }}>{p.name}</div>
+              <div style={{ flex: 1, fontSize: 12, fontWeight: 700, color: 'var(--ink)', fontFamily: "'Rajdhani',sans-serif" }}>{p.name}</div>
               <div
                 style={{
                   width: 7,
                   height: 7,
                   borderRadius: '50%',
-                  background: p.online ? '#4ade80' : 'rgba(255,255,255,.15)',
-                  boxShadow: p.online ? '0 0 5px #4ade80' : 'none',
+                  background: p.online ? 'var(--positive)' : 'rgba(255,255,255,.15)',
+                  boxShadow: p.online ? '0 0 5px var(--positive)' : 'none',
                 }}
               />
-              <div style={{ fontFamily: "'Orbitron',monospace", fontSize: 11, fontWeight: 700, color: p.color }}>{fmtInt(p.pts)}</div>
+              <div className="ma-mono" style={{ color: 'var(--brand)' }}>{fmtInt(p.pts)}</div>
             </div>
           ))}
         </>
@@ -516,7 +452,7 @@ function RecentMatchesPanel({ recent }: { recent: RecentEntry[] }) {
   return (
     <Card title="Últimas Partidas" titleStyle={{ paddingLeft: 5, marginTop: 2 }}>
       {recent.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: 20, color: 'rgba(255,255,255,.3)', fontFamily: "'Rajdhani',sans-serif" }}>
+        <div style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)', fontFamily: "'Rajdhani',sans-serif" }}>
           Nenhuma partida recente encontrada.
         </div>
       ) : (
@@ -546,7 +482,7 @@ function RecentMatchesPanel({ recent }: { recent: RecentEntry[] }) {
                   gridTemplateColumns: '100px 120px 1fr 1fr 80px',
                   gap: 6,
                   padding: '9px 10px',
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-sm)',
                   marginBottom: 4,
                   background: 'rgba(255,255,255,.03)',
                   border: '1px solid rgba(72, 235, 39, 0.05)',
@@ -563,18 +499,18 @@ function RecentMatchesPanel({ recent }: { recent: RecentEntry[] }) {
                   el.style.background = 'rgba(43, 255, 15, 0.03)'
                 }}
               >
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', fontFamily: "'Rajdhani',sans-serif" }}>{m.map}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)', fontFamily: "'Rajdhani',sans-serif" }}>{m.map}</span>
                 <span
                   style={{
                     fontSize: 15,
                     fontWeight: 700,
                     color:
                       m.resultTone === 'win-a'
-                        ? '#4ade80'
+                        ? 'var(--positive)'
                         : m.resultTone === 'win-b'
                         ? '#ff5e14f5'
                         : m.resultTone === 'draw'
-                        ? '#f5c842'
+                        ? 'var(--gold)'
                         : 'rgba(255,255,255,.45)',
                     fontFamily: "'Rajdhani',sans-serif",
                     letterSpacing: 1,
@@ -626,7 +562,7 @@ function OnlinePlayersPanel({ players }: { players: OnlinePlayer[] }) {
           style={{
             textAlign: 'center',
             padding: '14px 8px',
-            color: 'rgba(255,255,255,.35)',
+            color: 'var(--ink-muted)',
             fontFamily: "'Rajdhani',sans-serif",
           }}
         >
@@ -645,15 +581,15 @@ function OnlinePlayersPanel({ players }: { players: OnlinePlayer[] }) {
                 borderRadius: 0,
                 marginBottom: 4,
                 background: 'transparent',
-                borderBottom: '1px solid rgba(255,255,255,.05)',
+                borderBottom: '1px solid var(--line)',
               }}
             >
-              <PlayerAvatar nome={p.nome} imagem={p.imagem} color="#4ade80" size={30} />
+              <PlayerAvatar nome={p.nome} imagem={p.imagem} color="var(--positive)" size={30} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div
                   style={{
                     fontSize: 13,
-                    color: '#fff',
+                    color: 'var(--ink)',
                     fontWeight: 700,
                     fontFamily: "'Rajdhani',sans-serif",
                     whiteSpace: 'nowrap',
@@ -666,8 +602,8 @@ function OnlinePlayersPanel({ players }: { players: OnlinePlayer[] }) {
                 </div>
                 <div
                   style={{
-                    fontSize: 10,
-                    color: 'rgba(255,255,255,.32)',
+                    fontSize: 11,
+                    color: 'var(--ink-muted)',
                     fontFamily: "'Rajdhani',sans-serif",
                     marginTop: 2,
                   }}
@@ -680,8 +616,8 @@ function OnlinePlayersPanel({ players }: { players: OnlinePlayer[] }) {
                   width: 7,
                   height: 7,
                   borderRadius: '50%',
-                  background: '#4ade80',
-                  boxShadow: '0 0 5px #4ade80',
+                  background: 'var(--positive)',
+                  boxShadow: '0 0 5px var(--positive)',
                   flexShrink: 0,
                 }}
               />
@@ -707,10 +643,10 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
         : Promise.resolve([])
 
       const [jogs, parts, albumRaw, onlineRaw] = await Promise.all([
-        api.listarJogadores({ seasonId: 2 }).catch((e: any) => {
+        api.listarJogadores({ seasonId: CURRENT_SEASON_ID }).catch((e: any) => {
           throw new Error(e?.message || 'Erro ao carregar ranking')
         }),
-        api.listarPartidas(undefined, { seasonId: 2 }).catch((e: any) => {
+        api.listarPartidas(undefined, { seasonId: CURRENT_SEASON_ID }).catch((e: any) => {
           throw new Error(e?.message || 'Erro ao carregar partidas')
         }),
         isLogged ? api.meuAlbum().catch(() => null) : Promise.resolve(null),
@@ -803,26 +739,37 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
   }, [partidas])
 
   const mapStats = useMemo<MapStat[]>(() => {
-    const counts = new Map<string, number>()
+    const acc = new Map<string, { matches: number; ct: number; tr: number; withRounds: number }>()
     for (const p of partidas) {
       const mapName = String(p.mapa || '').trim()
       if (!mapName) continue
-      counts.set(mapName, (counts.get(mapName) || 0) + 1)
+      const e = acc.get(mapName) ?? { matches: 0, ct: 0, tr: 0, withRounds: 0 }
+      e.matches += 1
+      const rounds = sanitizeRounds(p.rounds, readScoreA(p), readScoreB(p))
+      if (rounds.length) {
+        e.withRounds += 1
+        for (const r of rounds) {
+          const side = String(r?.side || '').toUpperCase()
+          if (side === 'CT') e.ct += 1
+          else if (side === 'TR' || side === 'T') e.tr += 1
+        }
+      }
+      acc.set(mapName, e)
     }
 
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([name, matches], idx) => {
-        const winRate = totalPartidas > 0 ? Math.round((matches / totalPartidas) * 100) : 0
-        return {
-          name,
-          matches,
-          winRate,
-          color: MAP_COLORS[idx % MAP_COLORS.length],
-          image: mapImage(name),
-        }
-      })
+    return [...acc.entries()]
+      .sort((a, b) => b[1].matches - a[1].matches)
+      .slice(0, 6)
+      .map(([name, e], idx) => ({
+        name,
+        matches: e.matches,
+        winRate: totalPartidas > 0 ? Math.round((e.matches / totalPartidas) * 100) : 0,
+        color: MAP_COLORS[idx % MAP_COLORS.length],
+        image: mapImage(name),
+        ctRounds: e.ct,
+        trRounds: e.tr,
+        matchesWithRounds: e.withRounds,
+      }))
   }, [partidas, totalPartidas])
 
   const ranking = useMemo<RankingEntry[]>(() => {
@@ -872,10 +819,47 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
   }, [partidas])
 
   const heroStats = [
-    { label: 'Jogadores Ativos', value: loading ? '—' : fmtInt(jogadores.length), color: '#22d3ee' },
-    { label: 'Partidas Importadas', value: loading ? '—' : fmtInt(totalPartidas), color: '#c084fc' },
-    { label: 'Figurinhas Criadas', value: loading ? '—' : fmtInt(album.total), color: '#f5c842' },
+    { label: 'Jogadores', value: jogadores.length },
+    { label: 'Partidas', value: totalPartidas },
+    { label: 'Figurinhas', value: album.total },
   ]
+
+  // MVP = maior média de pontos por partida (mesmo critério do Ranking › Média)
+  const avgPts = (j: Jogador) => {
+    const parts = Number(j.qtd_partidas || 0)
+    return parts > 0 ? Number(j.pontos || 0) / parts : 0
+  }
+  const mvp = jogadores.length ? [...jogadores].sort((a, b) => avgPts(b) - avgPts(a))[0] : undefined
+
+  // Kill feed: eventos reais — resultados de partidas recentes + líderes de kills
+  // Shoutouts comprados no Shop T3 (ativos por 1h) entram no kill feed
+  const { data: shoutouts = [] } = useQuery({
+    queryKey: ['shop-t3-feed'],
+    queryFn: async () => (await api.shopT3Feed()).items,
+    refetchInterval: 60_000,
+  })
+
+  const killFeed = useMemo<KillEvent[]>(() => {
+    const evs: KillEvent[] = shoutouts.map((sh) => ({
+      id: `shout-${sh.id}`,
+      actor: sh.autor,
+      icon: '📣',
+      text: sh.conteudo || '',
+      color: 'var(--gold)',
+    }))
+    for (const p of partidas.slice(0, 8)) {
+      const a = readScoreA(p), b = readScoreB(p)
+      if (a === null || b === null) continue
+      const winner = a >= b ? readTeamA(p) : readTeamB(p)
+      evs.push({ id: `p${p.id}`, actor: winner, icon: '⌖', text: `${Math.max(a, b)}×${Math.min(a, b)} na ${p.mapa || 'partida'}`, color: 'var(--positive)' })
+    }
+    const topKills = [...jogadores].sort((x, y) => Number(y.kills || 0) - Number(x.kills || 0)).slice(0, 4)
+    for (const j of topKills) {
+      evs.push({ id: `k${j.id}`, actor: j.nome, icon: '✚', text: `${fmtInt(Number(j.kills || 0))} kills na temporada`, color: 'var(--utility-orange)' })
+    }
+    if (album.pacotesAbertos > 0) evs.push({ id: 'packs', actor: 'Álbum', icon: '▣', text: `${fmtInt(album.pacotesAbertos)} pacotes abertos`, color: 'var(--gold)' })
+    return evs
+  }, [partidas, jogadores, album.pacotesAbertos, shoutouts])
 
   const homeStats: HomeStat[] = [
     {
@@ -883,7 +867,7 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
       value: totalPartidas,
       suffix: '',
       icon: '⚔️',
-      color: '#22d3ee',
+      color: 'var(--ct-cyan)',
       sub: `+${fmtInt(partidasSemana)} essa semana`,
     },
     {
@@ -891,7 +875,7 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
       value: totalGold,
       suffix: 'K',
       icon: '🪙',
-      color: '#f5c842',
+      color: 'var(--gold)',
       sub: 'em circulação',
     },
     {
@@ -899,7 +883,7 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
       value: album.pacotesAbertos,
       suffix: '',
       icon: '📦',
-      color: '#c084fc',
+      color: 'var(--brand)',
       sub: `${fmtInt(album.lendarias)} lendárias`,
     },
     {
@@ -907,174 +891,85 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
       value: albumPct,
       suffix: '%',
       icon: '📋',
-      color: '#4ade80',
+      color: 'var(--positive)',
       sub: `${fmtInt(album.obtidas)}/${fmtInt(album.total)} figurinhas`,
     },
   ]
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div
-        style={{
-          position: 'relative',
-          overflow: 'hidden',
-          borderRadius: 18,
-          padding: '30px 34px',
-          background:
-            'linear-gradient(135deg, rgba(192,132,252,.1) 0%, rgba(129,140,248,.07) 50%, rgba(34,211,238,.06) 100%)',
-          border: '1px solid rgba(192,132,252,.2)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 18,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundImage:
-              'linear-gradient(rgba(192,132,252,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(192,132,252,.04) 1px,transparent 1px)',
-            backgroundSize: '44px 44px',
-            pointerEvents: 'none',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: '25%',
-            transform: 'translate(-50%,-50%)',
-            width: 500,
-            height: 200,
-            borderRadius: '50%',
-            background: 'radial-gradient(ellipse,rgba(192,132,252,.07) 0%,transparent 70%)',
-            pointerEvents: 'none',
-          }}
-        />
+      {/* ── HERO T3: season reveal ─────────────────────────────── */}
+      <section className="ma-hero ma-panel ma-chamfer" style={{ padding: 'var(--space-8)' }}>
+        <div className="ma-hero__grid" />
+        <div className="ma-hero__vignette" />
+        <div className="ma-hero__radar" />
+        <div className="ma-hero__scan" />
 
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div
-            style={{
-              fontSize: 11,
-              color: 'rgba(192,132,252,.7)',
-              letterSpacing: 3,
-              textTransform: 'uppercase',
-              marginBottom: 8,
-              fontFamily: "'Rajdhani',sans-serif",
-              fontWeight: 700,
-            }}
-          >
-            ✦ Temporada 2 — Ativa
-          </div>
-          <h1
-            style={{
-              fontFamily: "'Orbitron',monospace",
-              fontSize: 34,
-              fontWeight: 900,
-              color: '#fff',
-              margin: 0,
-              lineHeight: 1.1,
-              letterSpacing: 2,
-            }}
-          >
-            MIX <span style={{ color: '#c084fc' }}>AWARDS</span>
-          </h1>
-          <p
-            style={{
-              fontSize: 14,
-              color: 'rgba(255,255,255,.45)',
-              marginTop: 8,
-              marginBottom: 22,
-              maxWidth: 380,
-              fontFamily: "'Rajdhani',sans-serif",
-              lineHeight: 1.5,
-            }}
-          >
-            Plataforma gamificada de estatísticas, ranking e álbum de figurinhas baseada em suas partidas reais.
-          </p>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {isAdmin && (
-              <button
-                onClick={() => setPage('importar')}
-                style={{
-                  background: 'linear-gradient(135deg,#c084fc,#818cf8)',
-                  border: 'none',
-                  borderRadius: 8,
-                  padding: '10px 22px',
-                  color: '#fff',
-                  fontWeight: 700,
-                  fontSize: 12,
-                  letterSpacing: 1.5,
-                  cursor: 'pointer',
-                  boxShadow: '0 0 24px rgba(192,132,252,.4)',
-                  fontFamily: "'Rajdhani',sans-serif",
-                }}
-              >
-                IMPORTAR PARTIDA
-              </button>
-            )}
-            <button
-              onClick={() => setPage('dashboard')}
-              style={{
-                background: 'rgba(255,255,255,.07)',
-                border: '1px solid rgba(255,255,255,.18)',
-                borderRadius: 8,
-                padding: '10px 22px',
-                color: 'rgba(255,255,255,.8)',
-                fontWeight: 700,
-                fontSize: 12,
-                letterSpacing: 1.5,
-                cursor: 'pointer',
-                fontFamily: "'Rajdhani',sans-serif",
-              }}
-            >
-              MEU DASHBOARD
-            </button>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, position: 'relative', zIndex: 1 }}>
-          {heroStats.map((s) => (
-            <div
-              key={s.label}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-                background: 'rgba(0,0,0,.3)',
-                border: `1px solid ${s.color}22`,
-                borderRadius: 10,
-                padding: '10px 16px',
-                minWidth: 190,
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "'Orbitron',monospace",
-                  fontSize: 22,
-                  fontWeight: 700,
-                  color: s.color,
-                  lineHeight: 1,
-                }}
-              >
-                {s.value}
-              </div>
-              <div
-                style={{
-                  fontSize: 11,
-                  color: 'rgba(255,255,255,.4)',
-                  lineHeight: 1.3,
-                  fontFamily: "'Rajdhani',sans-serif",
-                }}
-              >
-                {s.label}
-              </div>
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <div style={{ minWidth: 0 }}>
+            <div className="flex items-center gap-3 flex-wrap mb-3">
+              <Eyebrow live accent="var(--brand)">TEMPORADA 3 · ATIVA</Eyebrow>
+              {isNewSeasonWindow() && <span className="ma-new-season">NOVA TEMPORADA</span>}
             </div>
-          ))}
+            <h1 className="ma-title m-0" style={{ fontSize: 'clamp(30px, 5vw, 48px)', lineHeight: 1.05 }}>
+              <ScrambleText text="MIX" /> <span className="kw"><ScrambleText text="AWARDS" /></span>
+            </h1>
+            <p className="font-medium" style={{ fontSize: 15, color: 'var(--ink-muted)', marginTop: 10, marginBottom: 22, maxWidth: 420, lineHeight: 1.5 }}>
+              Plataforma gamificada de estatísticas, ranking e álbum de figurinhas baseada em suas partidas reais.
+            </p>
+            <div className="flex gap-2.5 flex-wrap">
+              {isAdmin ? (
+                <>
+                  <button className="ma-btn ma-btn--primary" onClick={() => setPage('importar')}>Importar partida</button>
+                  <button className="ma-btn" onClick={() => setPage('dashboard')}>Meu dashboard</button>
+                </>
+              ) : (
+                <button className="ma-btn ma-btn--primary" onClick={() => setPage('dashboard')}>Meu dashboard</button>
+              )}
+            </div>
+
+            <div className="flex gap-8 flex-wrap" style={{ marginTop: 'var(--space-8)' }}>
+              {heroStats.map((s) => (
+                <div key={s.label}>
+                  <div className="ma-eyebrow ma-eyebrow--plain">{s.label}</div>
+                  <div className="ma-stat" style={{ fontSize: 30, lineHeight: '36px' }}>
+                    {loading ? <Skeleton h={30} w={70} /> : <RollingNumber value={s.value} />}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {mvp && (
+            <TiltCard max={6} holo={0.6} className="ma-panel ma-chamfer" style={{ width: 240, padding: 'var(--space-4)', borderColor: 'var(--gold)', boxShadow: 'var(--glow-gold)' }}>
+              <div className="ma-eyebrow" style={{ ['--eyebrow-accent' as string]: 'var(--gold)' }}>MVP · Top 1 média</div>
+              <div className="ma-crosshair" onClick={() => setPage('ranking')} style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
+                <span className="ma-avatar-ring" style={{ ['--tier' as string]: 'var(--gold)' }}>
+                  <PlayerAvatar nome={mvp.nome} imagem={mvp.imagem} size={56} color="var(--gold)" />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="font-orbitron font-black uppercase" style={{ fontSize: 16, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span className="ma-crown-drop" style={{ color: 'var(--gold)' }}>♛</span> {mvp.nome}
+                  </div>
+                  <div className="ma-mono" style={{ color: 'var(--ink-muted)' }}>{fmtInt(Math.round(avgPts(mvp)))} pts/partida</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2" style={{ marginTop: 14 }}>
+                <div className="ma-raised" style={{ padding: '8px 10px' }}>
+                  <div className="ma-eyebrow ma-eyebrow--plain">Kills</div>
+                  <div className="font-orbitron font-bold" style={{ fontSize: 16 }}>{fmtInt(Number(mvp.kills || 0))}</div>
+                </div>
+                <div className="ma-raised" style={{ padding: '8px 10px' }}>
+                  <div className="ma-eyebrow ma-eyebrow--plain">Partidas</div>
+                  <div className="font-orbitron font-bold" style={{ fontSize: 16 }}>{fmtInt(Number(mvp.qtd_partidas || 0))}</div>
+                </div>
+              </div>
+            </TiltCard>
+          )}
         </div>
-      </div>
+      </section>
+
+      <KillFeed events={killFeed} />
 
       <div className="grid gap-3.5 grid-cols-1 xl:grid-cols-4 items-start">
         <div className="xl:col-span-3 flex flex-col gap-3.5">
@@ -1087,9 +982,9 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
           {!!fetchError && (
             <div
               style={{
-                background: 'rgba(248,113,113,.08)',
-                border: '1px solid rgba(248,113,113,.3)',
-                borderRadius: 10,
+                background: 'color-mix(in srgb, var(--negative) 8%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--negative) 30%, transparent)',
+                borderRadius: 'var(--radius-md)',
                 padding: '10px 14px',
                 color: '#fda4af',
                 fontFamily: "'Rajdhani',sans-serif",
@@ -1101,7 +996,7 @@ export default function HomePage({ setPage }: { setPage: (p: any) => void }) {
             </div>
           )}
 
-          <MapPanel maps={mapStats} />
+          <MapPanel maps={mapStats} setPage={setPage} />
           <RecentMatchesPanel recent={recent} />
         </div>
 

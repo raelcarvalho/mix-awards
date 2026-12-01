@@ -47,6 +47,17 @@ export default class PartidasJogadores extends BaseModel {
   @column()
   public multi_kill: number;
 
+  @column() public hs: number;
+  @column() public k1: number;
+  @column() public k2: number;
+  @column() public k3: number;
+  @column() public k4: number;
+  @column() public k5: number;
+  @column() public defuse: number;
+  @column() public bombe: number;
+  @column() public damage: number;
+  @column() public rounds_played: number;
+
   @column()
   public vitorias: string;
 

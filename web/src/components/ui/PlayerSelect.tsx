@@ -81,8 +81,8 @@ export default function PlayerSelect({
   return (
     <div ref={containerRef} className="relative w-full min-w-0 flex flex-col gap-1.5">
       <span
-        className="font-rajdhani text-[10px] font-bold uppercase tracking-[0.2em] leading-4 text-center"
-        style={{ color: `${color}aa` }}
+        className="font-rajdhani text-[11px] font-bold uppercase tracking-[0.2em] leading-4 text-center"
+        style={{ color: `color-mix(in srgb, ${color} 67%, transparent)` }}
       >
         {label}
       </span>
@@ -99,7 +99,7 @@ export default function PlayerSelect({
         style={{
           padding: '0 14px',
           background: 'rgba(255,255,255,.05)',
-          borderColor: open ? `${color}88` : 'rgba(255,255,255,.12)',
+          borderColor: open ? `color-mix(in srgb, ${color} 53%, transparent)` : 'rgba(255,255,255,.12)',
           opacity: disabled ? 0.5 : 1,
         }}
       >
@@ -108,7 +108,7 @@ export default function PlayerSelect({
             src={selected.imagem}
             alt={selected.nome}
             className="w-7 h-7 shrink-0 rounded-full object-cover border"
-            style={{ borderColor: `${color}66` }}
+            style={{ borderColor: `color-mix(in srgb, ${color} 40%, transparent)` }}
             onError={(e) => {
               ;(e.target as HTMLImageElement).style.visibility = 'hidden'
             }}
@@ -116,7 +116,7 @@ export default function PlayerSelect({
         ) : (
           <span
             className="w-7 h-7 shrink-0 rounded-full border flex items-center justify-center text-xs font-bold"
-            style={{ background: `${color}22`, borderColor: `${color}55`, color }}
+            style={{ background: `color-mix(in srgb, ${color} 13%, transparent)`, borderColor: `color-mix(in srgb, ${color} 33%, transparent)`, color }}
           >
             {selected?.nome?.[0]?.toUpperCase() || '?'}
           </span>
@@ -129,7 +129,7 @@ export default function PlayerSelect({
           {selected?.nome || 'Selecionar jogador'}
         </span>
 
-        <span className="shrink-0 text-[10px]" style={{ color: `${color}aa` }}>
+        <span className="shrink-0 text-[11px]" style={{ color: `color-mix(in srgb, ${color} 67%, transparent)` }}>
           ▾
         </span>
       </button>
@@ -141,7 +141,7 @@ export default function PlayerSelect({
             top: 'calc(100% + 6px)',
             padding: 10,
             background: 'rgba(16,16,24,.98)',
-            borderColor: `${color}44`,
+            borderColor: `color-mix(in srgb, ${color} 27%, transparent)`,
           }}
         >
           <input
@@ -149,18 +149,18 @@ export default function PlayerSelect({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={placeholder}
-            className="w-full h-9 rounded-lg border text-sm text-white font-rajdhani outline-none placeholder:text-white/30"
+            className="w-full h-9 rounded-lg border text-sm text-white font-rajdhani outline-none placeholder:text-[var(--ink-muted)]"
             style={{
               padding: '0 12px',
               background: 'rgba(255,255,255,.05)',
-              borderColor: `${color}55`,
+              borderColor: `color-mix(in srgb, ${color} 33%, transparent)`,
             }}
           />
 
           <div className="max-h-64 overflow-y-auto flex flex-col gap-1">
             {filtered.length === 0 && (
               <span
-                className="text-center text-xs text-white/30 font-rajdhani"
+                className="text-center text-xs text-[var(--ink-muted)] font-rajdhani"
                 style={{ padding: '16px 0' }}
               >
                 Nenhum jogador encontrado
@@ -183,7 +183,7 @@ export default function PlayerSelect({
                   style={{
                     padding: '8px 10px',
                     ...(active
-                      ? { background: `${color}18`, borderColor: `${color}55` }
+                      ? { background: `color-mix(in srgb, ${color} 9%, transparent)`, borderColor: `color-mix(in srgb, ${color} 33%, transparent)` }
                       : null),
                   }}
                 >
@@ -210,7 +210,7 @@ export default function PlayerSelect({
                   </span>
 
                   {o.qtd_partidas !== undefined && (
-                    <span className="shrink-0 font-orbitron text-[10px] text-white/35">
+                    <span className="shrink-0 font-orbitron text-[11px] text-[var(--ink-muted)]">
                       {o.qtd_partidas}p
                     </span>
                   )}

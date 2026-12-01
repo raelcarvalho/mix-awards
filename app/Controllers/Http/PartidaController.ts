@@ -8,10 +8,14 @@ import Database from "@ioc:Adonis/Lucid/Database";
 import { DateTime } from "luxon";
 import { LevelService } from "App/Systems/Level/LevelService";
 import { MissionService } from "App/Systems/Missions/MissionService";
+import {
+  CURRENT_SEASON_ID,
+  parseSeasonId as parseConfiguredSeasonId,
+  seasonIdForNewImport,
+} from "App/Config/Season";
 
 export default class PartidaController {
   private customResponse = new CustomResponse();
-  private readonly DEFAULT_SEASON_ID = 2;
   private readonly SEASON_TWO_START_DATE = "2026-05-25";
 
   private normName(s: string) {
@@ -23,9 +27,7 @@ export default class PartidaController {
   }
 
   private parseSeasonId(raw: any): number {
-    const n = Number(raw);
-    if (n === 1 || n === 2) return n;
-    return this.DEFAULT_SEASON_ID;
+    return parseConfiguredSeasonId(raw);
   }
 
   private parseMonthKey(raw: any): string | null {
@@ -46,12 +48,6 @@ export default class PartidaController {
       start: start.toISODate() || `${monthKey}-01`,
       endExclusive: start.plus({ months: 1 }).toISODate() || `${monthKey}-31`,
     };
-  }
-
-  private resolveSeasonIdFromDate(matchDate: DateTime): number {
-    const isoDate = (matchDate?.isValid ? matchDate.toUTC().toISODate() : null) || "";
-    if (isoDate && isoDate < this.SEASON_TWO_START_DATE) return 1;
-    return 2;
   }
 
   private applySeasonFilter(query: any, tableAlias: string, seasonId: number, hasSeasonColumn: boolean) {
@@ -142,11 +138,10 @@ export default class PartidaController {
       .where("column_name", "gold")
       .first();
     const hasJogadorGoldColumn = !!jogadorGoldColumn;
-    const partidaSeasonColumn = await Database.from("information_schema.columns")
+    const hasPartidaRoundsColumn = !!(await Database.from("information_schema.columns")
       .where("table_name", "tb_partidas")
-      .where("column_name", "season_id")
-      .first();
-    const hasPartidaSeasonColumn = !!partidaSeasonColumn;
+      .where("column_name", "rounds")
+      .first());
 
     const toNum = (v: any) => {
       if (v === null || v === undefined || v === "") return 0;
@@ -258,7 +253,7 @@ export default class PartidaController {
           ].find((d) => d.isValid)
         : undefined;
       const partidaDate = parsedDate || DateTime.now().toUTC();
-      const seasonId = this.resolveSeasonIdFromDate(partidaDate);
+      const seasonId = seasonIdForNewImport(partidaDate);
       const partidaPayload: any = {
         mapa: String(data?.jogos?.map_name || ""),
         data: partidaDate.toJSDate(),
@@ -268,8 +263,25 @@ export default class PartidaController {
         nome_time1: String(data?.time_a || "Time A"),
         nome_time2: String(data?.time_b || "Time B"),
       };
-      if (hasPartidaSeasonColumn) {
-        partidaPayload.season_id = seasonId;
+      partidaPayload.season_id = seasonId;
+      if (hasPartidaRoundsColumn && Array.isArray(data?.jogos?.rounds)) {
+        const mapped = data.jogos.rounds.map((r: any) => ({
+          w: r?.teamAWin ? "A" : "B",
+          side: r?.winnerTeam === "CT" ? "CT" : "TR",
+          mode: String(r?.winnerMode || "kill"),
+          alive: toNum(r?.teamAWin ? r?.aliveA : r?.aliveB),
+        }));
+        // A GC pode enviar o round de faca/aquecimento junto: só contam scoreA + scoreB rounds.
+        // Descarta os excedentes do início, priorizando entradas impossíveis (vencedor com 0 vivos).
+        const totalRounds = Number(scoreA) + Number(scoreB);
+        if (Number.isFinite(totalRounds) && totalRounds > 0) {
+          while (mapped.length > totalRounds) {
+            const extra = mapped.length - totalRounds;
+            const fakeIdx = mapped.slice(0, extra + 1).findIndex((r: any) => Number(r.alive) === 0);
+            mapped.splice(fakeIdx >= 0 ? fakeIdx : 0, 1);
+          }
+        }
+        partidaPayload.rounds = mapped;
       }
 
       const partida = await Partidas.create(partidaPayload, { client: trx });
@@ -280,6 +292,20 @@ export default class PartidaController {
             .toString()
             .replace("%", "")
         );
+
+      const extraStats = (j: any) => ({
+        hs: toNum(j?.hs),
+        k1: toNum(j?.nb1kill),
+        k2: toNum(j?.nb2kill),
+        k3: toNum(j?.nb3kill),
+        k4: toNum(j?.nb4kill),
+        k5: toNum(j?.nb5kill),
+        defuse: toNum(j?.defuse),
+        bombe: toNum(j?.bombe),
+        damage: toNum(j?.damage),
+        rounds_played: toNum(j?.rounds_played),
+      });
+      const EXTRA_KEYS = ["hs", "k1", "k2", "k3", "k4", "k5", "defuse", "bombe", "damage", "rounds_played"];
 
       const jogadoresInput = [
         ...(data?.jogos?.players?.team_a || []).map((j: any) => ({
@@ -296,6 +322,7 @@ export default class PartidaController {
           flash_assist: toNum(j?.flash_assist),
           first_kill: toNum(j?.firstkill),
           multi_kill: toNum(j?.multikills),
+          ...extraStats(j),
           _time: "A" as const,
         })),
         ...(data?.jogos?.players?.team_b || []).map((j: any) => ({
@@ -312,6 +339,7 @@ export default class PartidaController {
           flash_assist: toNum(j?.flash_assist),
           first_kill: toNum(j?.firstkill),
           multi_kill: toNum(j?.multikills),
+          ...extraStats(j),
           _time: "B" as const,
         })),
       ];
@@ -743,6 +771,7 @@ export default class PartidaController {
         if (hasPivotColumn("flash_assist")) pivotRow.flash_assist = j.origem.flash_assist;
         if (hasPivotColumn("first_kill")) pivotRow.first_kill = j.origem.first_kill;
         if (hasPivotColumn("multi_kill")) pivotRow.multi_kill = j.origem.multi_kill;
+        for (const k of EXTRA_KEYS) if (hasPivotColumn(k)) pivotRow[k] = j.origem[k] ?? 0;
         if (hasPivotColumn("adr")) pivotRow.adr = Number(j.origem.adr).toFixed(2);
         if (hasPivotColumn("partida_ganha")) pivotRow.partida_ganha = j.origem.partida_ganha ? 1 : 0;
         if (hasPivotColumn("vitorias")) pivotRow.vitorias = j.origem.partida_ganha ? 1 : 0;
@@ -826,7 +855,7 @@ export default class PartidaController {
       ? this.parseSeasonId(seasonRaw)
       : monthKey
       ? null
-      : this.DEFAULT_SEASON_ID;
+      : CURRENT_SEASON_ID;
     const partidaSeasonColumn = await Database.from("information_schema.columns")
       .where("table_name", "tb_partidas")
       .where("column_name", "season_id")

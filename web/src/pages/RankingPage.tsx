@@ -1,8 +1,11 @@
 ﻿import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { SkeletonList } from '@/components/t3'
+import { CosTitle, FramedAvatar, Nick, useEquipped } from '@/components/shop/Cosmetics'
 import { Card } from '@/components/ui/Card'
 import * as api from '@/services/api'
 import { LEVEL_COLOR_BY_ID, LEVEL_NAME_BY_ID } from '@/components/profile/PlayerProfilePreview'
+import { CURRENT_SEASON_ID, parseSeasonId, SEASON_OPTIONS } from '@/config/season'
 
 interface Jogador {
   id: number
@@ -26,16 +29,18 @@ interface Jogador {
 type SortKey = 'level_pontos' | 'pontos' | 'pontos_total' | 'kills' | 'adr' | 'kda_player' | 'vitorias'
 
 const SORT_OPTIONS: { key: SortKey; label: string; color: string }[] = [
-  { key: 'pontos', label: 'Média', color: '#c084fc' },
-  { key: 'pontos_total', label: 'Total', color: '#a855f7' },
-  { key: 'level_pontos', label: 'XP Level', color: '#22d3ee' },
-  { key: 'adr', label: 'ADR', color: '#f5c842' },
-  { key: 'kills', label: 'Kills', color: '#22d3ee' },
-  { key: 'kda_player', label: 'K/D', color: '#fb923c' },
-  { key: 'vitorias', label: 'Vitórias', color: '#4ade80' },
+  { key: 'pontos', label: 'Média', color: 'var(--brand)' },
+  { key: 'pontos_total', label: 'Total', color: 'var(--brand)' },
+  { key: 'level_pontos', label: 'XP Level', color: 'var(--ct-cyan)' },
+  { key: 'adr', label: 'ADR', color: 'var(--gold)' },
+  { key: 'kills', label: 'Kills', color: 'var(--ct-cyan)' },
+  { key: 'kda_player', label: 'K/D', color: 'var(--utility-orange)' },
+  { key: 'vitorias', label: 'Vitórias', color: 'var(--positive)' },
 ]
 
-const ACCENT = ['#f5c842', '#22d3ee', '#c084fc', '#4ade80', '#fb923c', '#f472b6']
+// T3: 1º gold, 2º prata (rarity-normal), 3º bronze (utility-orange); demais ink-muted
+const ACCENT = ['var(--gold)', 'var(--rarity-normal)', 'var(--utility-orange)']
+const posColor = (i: number) => ACCENT[i] ?? 'var(--ink-muted)'
 const MEDALS = ['🥇', '🥈', '🥉']
 
 function toNumber(value: unknown): number {
@@ -66,7 +71,7 @@ function levelAccentColor(level: number) {
 
 export default function RankingPage() {
   const [sortKey, setSortKey] = useState<SortKey>('pontos')
-  const [seasonId, setSeasonId] = useState<number>(2)
+  const [seasonId, setSeasonId] = useState<number>(CURRENT_SEASON_ID)
   const [search, setSearch] = useState('')
 
   const { data: jogadores = [], isLoading: loading } = useQuery({
@@ -119,14 +124,29 @@ export default function RankingPage() {
   )
 
   const top3 = sorted.slice(0, 3)
+  const equippedOf = useEquipped(sorted.map((j) => j.id))
+
+  // Destaque de stat: valor top de cada coluna em utility-orange
+  const colMax = useMemo(() => {
+    const max = (f: (j: Jogador) => number) => Math.max(0, ...sorted.map(f))
+    return {
+      adr: max((j) => toNumber(j.adr)),
+      kills: max((j) => toNumber(j.kills)),
+      kast: max((j) => toNumber(j.kast)),
+      wr: max((j) => winRate(j)),
+    }
+  }, [sorted])
+  const hi = (v: number, m: number) => (m > 0 && v === m ? 'var(--utility-orange)' : 'var(--ink)')
+  const mono = { fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: 13, textAlign: 'right' as const, fontVariantNumeric: 'tabular-nums' as const }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div
+        className="ma-hero ma-chamfer"
         style={{
-          background: 'linear-gradient(135deg,rgba(245,200,66,.08) 0%,rgba(192,132,252,.06) 100%)',
-          border: '1px solid rgba(245,200,66,.2)',
-          borderRadius: 18,
+          background: 'var(--bg-panel)',
+          border: '1px solid var(--line)',
+          borderRadius: 'var(--radius-lg)',
           padding: '24px 28px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -135,36 +155,19 @@ export default function RankingPage() {
           flexWrap: 'wrap',
         }}
       >
+        <div className="ma-hero__grid" />
+        <div className="ma-hero__vignette" />
         <div>
-          <div
-            style={{
-              fontSize: 11,
-              color: 'rgba(245,200,66,.7)',
-              letterSpacing: 3,
-              textTransform: 'uppercase',
-              marginBottom: 6,
-              fontFamily: "'Rajdhani',sans-serif",
-              fontWeight: 700,
-            }}
-          >
-            ⭐ Temporada {seasonId}
+          <div className="ma-eyebrow" style={{ marginBottom: 8 }}>
+            Temporada {seasonId}
           </div>
-          <h1
-            style={{
-              fontFamily: "'Orbitron',monospace",
-              fontSize: 'clamp(20px,3vw,26px)',
-              fontWeight: 900,
-              color: '#fff',
-              margin: 0,
-              letterSpacing: 2,
-            }}
-          >
-            RANKING DE <span style={{ color: '#f5c842' }}>JOGADORES</span>
+          <h1 className="ma-title ma-title--gold" style={{ fontSize: 'clamp(20px,3vw,26px)', margin: 0, lineHeight: 1.1 }}>
+            RANKING DE <span style={{ color: 'var(--gold)' }}>JOGADORES</span>
           </h1>
           <div
             style={{
               fontSize: 13,
-              color: 'rgba(255,255,255,.4)',
+              color: 'var(--ink-muted)',
               marginTop: 6,
               fontFamily: "'Rajdhani',sans-serif",
             }}
@@ -177,22 +180,23 @@ export default function RankingPage() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <select
             value={seasonId}
-            onChange={(e) => setSeasonId(Number(e.target.value) === 1 ? 1 : 2)}
+            onChange={(e) => setSeasonId(parseSeasonId(e.target.value))}
             style={{
               background: 'rgba(255,255,255,.05)',
               borderWidth: 1,
               borderStyle: 'solid',
-              borderColor: 'rgba(255,255,255,.12)',
-              borderRadius: 9,
+              borderColor: 'var(--line-strong)',
+              borderRadius: 'var(--radius-md)',
               padding: '9px 12px',
-              color: '#fff',
+              color: 'var(--ink)',
               fontSize: 13,
               fontFamily: "'Rajdhani',sans-serif",
               outline: 'none',
             }}
           >
-            <option value={2}>Temporada 2</option>
-            <option value={1}>Temporada 1</option>
+            {SEASON_OPTIONS.map((season) => (
+              <option key={season.id} value={season.id}>{season.label}</option>
+            ))}
           </select>
           <input
             value={search}
@@ -202,40 +206,29 @@ export default function RankingPage() {
               background: 'rgba(255,255,255,.05)',
               borderWidth: 1,
               borderStyle: 'solid',
-              borderColor: 'rgba(255,255,255,.12)',
-              borderRadius: 9,
+              borderColor: 'var(--line-strong)',
+              borderRadius: 'var(--radius-md)',
               padding: '9px 14px',
-              color: '#fff',
+              color: 'var(--ink)',
               fontSize: 13,
               fontFamily: "'Rajdhani',sans-serif",
               outline: 'none',
               width: 220,
             }}
-            onFocus={(e) => (e.target.style.borderColor = 'rgba(245,200,66,.5)')}
+            onFocus={(e) => (e.target.style.borderColor = 'color-mix(in srgb, var(--gold) 50%, transparent)')}
             onBlur={(e) => (e.target.style.borderColor = 'rgba(255,255,255,.12)')}
           />
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className="ma-tabs" role="tablist" aria-label="Ordenar ranking">
         {SORT_OPTIONS.map((col) => (
           <button
             key={col.key}
+            role="tab"
+            aria-selected={sortKey === col.key}
+            className="ma-tab"
             onClick={() => setSortKey(col.key)}
-            style={{
-              background:
-                sortKey === col.key ? `${col.color}22` : 'rgba(255,255,255,.04)',
-              border: `1px solid ${sortKey === col.key ? col.color : 'rgba(255,255,255,.1)'}`,
-              borderRadius: 8,
-              padding: '7px 16px',
-              color: sortKey === col.key ? col.color : 'rgba(255,255,255,.4)',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              fontFamily: "'Rajdhani',sans-serif",
-              letterSpacing: 1,
-              transition: 'all .2s',
-            }}
           >
             {col.label.toUpperCase()}
           </button>
@@ -247,11 +240,11 @@ export default function RankingPage() {
           style={{
             textAlign: 'center',
             padding: 60,
-            color: 'rgba(255,255,255,.3)',
+            color: 'var(--ink-muted)',
             fontFamily: "'Rajdhani',sans-serif",
           }}
         >
-          Carregando ranking...
+          <SkeletonList rows={8} />
         </div>
       ) : (
         <>
@@ -279,7 +272,7 @@ export default function RankingPage() {
                       key={p.id}
                       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}
                     >
-                      {isCenter && <span style={{ fontSize: 22 }}>👑</span>}
+                      {isCenter && <span className="ma-crown-drop" style={{ fontSize: 24, color: 'var(--gold)' }}>♛</span>}
                       <div style={{ fontSize: isCenter ? 22 : 18 }}>{MEDALS[rank - 1]}</div>
 
                       {p.imagem ? (
@@ -292,7 +285,7 @@ export default function RankingPage() {
                             borderRadius: '50%',
                             objectFit: 'cover',
                             border: `3px solid ${color}`,
-                            boxShadow: `0 0 ${isCenter ? 24 : 12}px ${color}55`,
+                            boxShadow: `0 0 ${isCenter ? 24 : 12}px color-mix(in srgb, ${color} 33%, transparent)`,
                           }}
                           onError={(e) => {
                             ;(e.target as HTMLImageElement).style.display = 'none'
@@ -304,7 +297,7 @@ export default function RankingPage() {
                             width: isCenter ? 64 : 50,
                             height: isCenter ? 64 : 50,
                             borderRadius: '50%',
-                            background: `${color}22`,
+                            background: `color-mix(in srgb, ${color} 13%, transparent)`,
                             border: `3px solid ${color}`,
                             display: 'flex',
                             alignItems: 'center',
@@ -312,7 +305,7 @@ export default function RankingPage() {
                             fontWeight: 900,
                             fontSize: isCenter ? 22 : 16,
                             color,
-                            boxShadow: `0 0 ${isCenter ? 24 : 12}px ${color}44`,
+                            boxShadow: `0 0 ${isCenter ? 24 : 12}px color-mix(in srgb, ${color} 27%, transparent)`,
                           }}
                         >
                           {p.nome?.[0]?.toUpperCase()}
@@ -323,7 +316,7 @@ export default function RankingPage() {
                         style={{
                           fontSize: isCenter ? 14 : 12,
                           fontWeight: 700,
-                          color: '#fff',
+                          color: 'var(--ink)',
                           textAlign: 'center',
                           maxWidth: 110,
                           fontFamily: "'Rajdhani',sans-serif",
@@ -335,9 +328,9 @@ export default function RankingPage() {
 
                       <div
                         style={{
-                          background: `${color}18`,
-                          border: `1px solid ${color}33`,
-                          borderRadius: 6,
+                          background: `color-mix(in srgb, ${color} 9%, transparent)`,
+                          border: `1px solid color-mix(in srgb, ${color} 20%, transparent)`,
+                          borderRadius: 'var(--radius-sm)',
                           padding: '3px 10px',
                           fontFamily: "'Orbitron',monospace",
                           fontSize: isCenter ? 13 : 11,
@@ -349,19 +342,22 @@ export default function RankingPage() {
                       </div>
 
                       <div
+                        className="ma-podium-rise"
                         style={{
                           width: 60,
                           height: heights[pi],
-                          background: `${color}14`,
-                          border: `1px solid ${color}28`,
+                          background: `color-mix(in srgb, ${color} 8%, transparent)`,
+                          border: `1px solid color-mix(in srgb, ${color} 16%, transparent)`,
                           borderBottom: 'none',
-                          borderRadius: '6px 6px 0 0',
+                          borderRadius: 'var(--radius-sm) var(--radius-sm) 0 0',
+                          animationDelay: `${pi * 80}ms`,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: 18,
                           fontWeight: 900,
-                          color: `${color}66`,
+                          color,
+                          fontFamily: 'var(--font-display)',
                         }}
                       >
                         {rank}
@@ -387,16 +383,11 @@ export default function RankingPage() {
                     marginBottom: 4,
                   }}
                 >
-                  {['', ' ', 'JOGADOR', 'LEVEL', 'ADR', 'KILLS', 'ASSIST', 'DEATHS', 'KDR', 'KAST', 'PARTIDAS', 'WINRATE%', sortKey === 'pontos_total' ? 'TOTAL' : 'MÉDIA'].map((h) => (
+                  {['', ' ', 'JOGADOR', 'LEVEL', 'ADR', 'KILLS', 'ASSIST', 'DEATHS', 'KDR', 'KAST', 'PARTIDAS', 'WIN%', sortKey === 'pontos_total' ? 'TOTAL' : 'MÉDIA'].map((h, idx) => (
                     <span
                       key={h}
-                      style={{
-                        fontSize: 9,
-                        color: 'rgba(255,255,255,.25)',
-                        letterSpacing: 1.5,
-                        fontFamily: "'Rajdhani',sans-serif",
-                        fontWeight: 700,
-                      }}
+                      className="ma-eyebrow ma-eyebrow--plain"
+                      style={{ justifyContent: idx >= 3 ? 'flex-end' : 'flex-start', letterSpacing: '.04em', whiteSpace: 'nowrap' }}
                     >
                       {h}
                     </span>
@@ -404,7 +395,7 @@ export default function RankingPage() {
                 </div>
 
                 {sorted.map((j, i) => {
-                  const color = ACCENT[i % ACCENT.length]
+                  const color = posColor(i)
                   const isTop3 = i < 3
                   // coluna PTS acompanha o modo ativo: Total = soma; Média = soma ÷ partidas
                   const parts = toNumber(j.qtd_partidas)
@@ -431,29 +422,18 @@ export default function RankingPage() {
                   return (
                     <div
                       key={j.id}
+                      className={`ma-rank-row ${i === 0 ? 'ma-rank-row--first' : ''}`}
                       style={{
+                        ['--tier' as string]: levelColor,
                         display: 'grid',
                         gridTemplateColumns:
                           '40px 50px minmax(170px,1fr) 70px 70px 70px 70px 70px 70px 70px 70px 70px 80px',
                         gap: 6,
                         padding: '10px 12px',
-                        borderRadius: 9,
+                        borderRadius: 'var(--radius-md)',
                         marginBottom: 3,
-                        background: isTop3 ? `${color}08` : 'rgba(255,255,255,.025)',
-                        border: `1px solid ${isTop3 ? color + '22' : 'rgba(255,255,255,.05)'}`,
+                        border: `1px solid ${i === 0 ? 'var(--gold)' : 'var(--line)'}`,
                         alignItems: 'center',
-                        transition: 'background .2s',
-                        cursor: 'default',
-                      }}
-                      onMouseEnter={(e) => {
-                        ;(e.currentTarget as HTMLElement).style.background = isTop3
-                          ? `${color}14`
-                          : 'rgba(255,255,255,.05)'
-                      }}
-                      onMouseLeave={(e) => {
-                        ;(e.currentTarget as HTMLElement).style.background = isTop3
-                          ? `${color}08`
-                          : 'rgba(255,255,255,.025)'
                       }}
                     >
                       <span style={{ fontSize: i < 3 ? 18 : 12, textAlign: 'center' }}>
@@ -462,9 +442,9 @@ export default function RankingPage() {
 
                       <span
                         style={{
-                          fontFamily: "'Orbitron',monospace",
-                          fontSize: 12,
-                          fontWeight: 700,
+                          fontFamily: 'var(--font-display)',
+                          fontSize: 13,
+                          fontWeight: 800,
                           color,
                         }}
                       >
@@ -472,6 +452,7 @@ export default function RankingPage() {
                       </span>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, overflow: 'hidden' }}>
+                        <FramedAvatar eq={equippedOf(j.id)} size={38}>
                         {j.imagem ? (
                           <img
                             src={j.imagem}
@@ -482,7 +463,7 @@ export default function RankingPage() {
                               borderRadius: '50%',
                               objectFit: 'cover',
                               flexShrink: 0,
-                              border: `1px solid ${color}55`,
+                              border: `1px solid color-mix(in srgb, ${color} 33%, transparent)`,
                             }}
                             onError={(e) => {
                               ;(e.target as HTMLImageElement).style.display = 'none'
@@ -494,8 +475,8 @@ export default function RankingPage() {
                               width: 30,
                               height: 30,
                               borderRadius: '50%',
-                              background: `${color}22`,
-                              border: `1px solid ${color}55`,
+                              background: `color-mix(in srgb, ${color} 13%, transparent)`,
+                              border: `1px solid color-mix(in srgb, ${color} 33%, transparent)`,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -508,12 +489,13 @@ export default function RankingPage() {
                             {j.nome?.[0]?.toUpperCase()}
                           </div>
                         )}
+                        </FramedAvatar>
                         <div style={{ minWidth: 0 }}>
                           <div
                             style={{
                               fontSize: 13,
                               fontWeight: 700,
-                              color: '#fff',
+                              color: 'var(--ink)',
                               fontFamily: "'Rajdhani',sans-serif",
                               display: 'flex',
                               alignItems: 'center',
@@ -529,22 +511,23 @@ export default function RankingPage() {
                                 minWidth: 0,
                               }}
                             >
-                              {j.nome}
+                              <Nick eq={equippedOf(j.id)}>{j.nome}</Nick>
                             </span>
+                            <CosTitle eq={equippedOf(j.id)} />
                             <span
                               style={{
                                 color: levelColor,
-                                border: `1px solid ${levelColor}88`,
-                                background: `${levelColor}1a`,
-                                borderRadius: 6,
-                                fontSize: 10,
+                                border: `1px solid color-mix(in srgb, ${levelColor} 53%, transparent)`,
+                                background: `color-mix(in srgb, ${levelColor} 10%, transparent)`,
+                                borderRadius: 'var(--radius-sm)',
+                                fontSize: 11,
                                 fontWeight: 800,
                                 fontFamily: "'Orbitron',monospace",
                                 letterSpacing: 0.5,
                                 padding: '1px 6px',
                                 flexShrink: 0,
                                 lineHeight: 1.2,
-                                boxShadow: `0 0 10px ${levelColor}22 inset`,
+                                boxShadow: `0 0 10px color-mix(in srgb, ${levelColor} 13%, transparent) inset`,
                               }}
                             >
                               LV {fmt(levelValue)}
@@ -552,7 +535,7 @@ export default function RankingPage() {
                           </div>
                           <div
                             style={{
-                              fontSize: 10,
+                              fontSize: 11,
                               color: levelColor,
                               fontFamily: "'Rajdhani',sans-serif",
                               letterSpacing: 0.4,
@@ -584,44 +567,42 @@ export default function RankingPage() {
                             width: 22,
                             height: 22,
                             objectFit: 'contain',
-                            filter: `drop-shadow(0 0 6px ${levelColor}88)`,
+                            filter: `drop-shadow(0 0 6px color-mix(in srgb, ${levelColor} 53%, transparent))`,
                           }}
                         />
                         {fmt(levelValue)}
                       </span>
-                      <span style={{ fontSize: 12, color: '#f5c842', fontFamily: "'Orbitron',monospace" }}>
+                      <span style={{ ...mono, color: hi(adr, colMax.adr) }}>
                         {fmt(adr, 1)}
                       </span>
-                      <span style={{ fontSize: 12, color: '#22d3ee', fontFamily: "'Orbitron',monospace" }}>
+                      <span style={{ ...mono, color: hi(kills, colMax.kills) }}>
                         {fmt(kills)}
                       </span>
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,.62)', fontFamily: "'Orbitron',monospace" }}>
+                      <span style={{ ...mono, color: 'var(--ink-muted)' }}>
                         {fmt(assists)}
                       </span>
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,.62)', fontFamily: "'Orbitron',monospace" }}>
+                      <span style={{ ...mono, color: 'var(--ink-muted)' }}>
                         {fmt(deaths)}
                       </span>
-                      <span style={{ fontSize: 12, color: '#fb923c', fontFamily: "'Orbitron',monospace" }}>
+                      <span style={{ ...mono, color: kdr >= 1 ? 'var(--positive)' : 'var(--negative)' }}>
                         {fmt(kdr, 2)}
                       </span>
-                      <span style={{ fontSize: 12, color: '#f472b6', fontFamily: "'Orbitron',monospace" }}>
+                      <span style={{ ...mono, color: hi(kast, colMax.kast) }}>
                         {kast ? `${fmt(kast)}%` : '0%'}
                       </span>
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,.78)', fontFamily: "'Orbitron',monospace" }}>
+                      <span style={{ ...mono, color: 'var(--ink-muted)' }}>
                         {fmt(toNumber(j.qtd_partidas))}
                       </span>
-                      <span style={{ fontSize: 12, color: '#4ade80', fontFamily: "'Orbitron',monospace" }}>
+                      <span style={{ ...mono, color: hi(wr, colMax.wr) }}>
                         {wr}%
                       </span>
                       <span
                         style={{
-                          fontFamily: "'Orbitron',monospace",
-                          fontSize: 13,
-                          fontWeight: 700,
-                          color:
-                            sortKey === 'pontos' || sortKey === 'pontos_total'
-                              ? '#c084fc'
-                              : 'rgba(255,255,255,.72)',
+                          fontFamily: 'var(--font-display)',
+                          fontSize: 14,
+                          fontWeight: 800,
+                          textAlign: 'right',
+                          color: 'var(--brand)',
                         }}
                       >
                         {fmt(points)}

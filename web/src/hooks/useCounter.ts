@@ -4,11 +4,16 @@ import { useState, useEffect } from 'react'
  * Anima um número de 0 até `target` com easing cúbico.
  * Ativa assim que `active` for true (default: true).
  */
-export function useCounter(target: number, active = true, duration = 1400): number {
+export const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+/** T3: count-up de 600ms; desligado com prefers-reduced-motion. */
+export function useCounter(target: number, active = true, duration = 600): number {
   const [val, setVal] = useState(0)
 
   useEffect(() => {
     if (!active) return
+    if (prefersReducedMotion()) { setVal(target); return }
     let startTime: number | null = null
 
     const step = (ts: number) => {

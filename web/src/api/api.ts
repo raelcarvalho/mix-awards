@@ -1,4 +1,6 @@
 // ─── Token helpers ─────────────────────────────────────────────────────────
+import { parseSeasonId } from '@/config/season'
+
 const COOKIE_SESSION_MARKER = '__cookie_session__'
 
 const normalizeToken = (raw: string | null): string => {
@@ -77,14 +79,6 @@ const unwrapArray = (data: any): any[] => {
 export type SeasonFilters = {
   seasonId?: number
   month?: string | null
-}
-
-const DEFAULT_SEASON_ID = 2
-
-const parseSeasonId = (value: unknown): number => {
-  const n = Number(value)
-  if (n === 1 || n === 2) return n
-  return DEFAULT_SEASON_ID
 }
 
 const normalizeMonth = (value: unknown): string | null => {
@@ -462,6 +456,15 @@ export const comprarPacotes = (quantidade: number) =>
 
 export const comprarCapsulas = (quantidade: number) =>
   apiFetch<any>('/shop/comprar-capsulas', { method: 'POST', body: JSON.stringify({ quantidade }) })
+
+export const listarComentarios = (jogadorId: number, page: number) =>
+  apiFetch<any>(`/api/jogadores/${jogadorId}/comentarios?page=${page}`)
+
+export const excluirComentario = (jogadorId: number, comentarioId: number) =>
+  apiFetch<any>(`/api/jogadores/${jogadorId}/comentarios/${comentarioId}`, { method: 'DELETE' })
+
+export const comentarPerfil =(jogadorId: number, texto: string) =>
+  apiFetch<any>(`/api/jogadores/${jogadorId}/comentarios`, { method: 'POST', body: JSON.stringify({ texto }) })
 
 export const listarPacotesFechados = () =>
   apiFetch<any>('/shop/listar-pacote-fechado')
@@ -911,3 +914,49 @@ export const mixMockFluxoCompleto = async (sessaoId?: number) =>
       body: JSON.stringify(sessaoId ? { sessao_id: sessaoId } : {}),
     })
   )
+
+// ─── Shop T3 (cosméticos e itens sociais) ─────────────────────────────────
+export type ShopT3Item = {
+  id: string; tab: 'perfil' | 'pick' | 'social'; name: string; group: string
+  rarity: 'normal' | 'epic' | 'legendary' | 'mythic' | 'god'; price: number; effectivePrice: number
+  art: string; kind: string; desc: string; effect?: string; frame?: string; locked?: boolean; requires?: string; tag?: string
+}
+export type ShopT3Catalog = { items: ShopT3Item[]; offers: Record<string, number>; offersEndAt: string }
+export type ShopT3Me = {
+  gold: number; jogadorId: number; ownedItemIds: string[]; equippedBySlot: Record<string, string>
+  pendingConsents: Array<{ id: number; item_id: string; tipo: string; conteudo: string | null; created_at: string; autor: string }>
+  mySocial: Array<{ id: number; tipo: string; conteudo: string | null; status: string; expira_em: string | null }>
+}
+export type ShopT3Equipped = Record<string, { id: string; effect?: string; art: string; frame?: string }>
+export type ShopT3SocialItem = {
+  id: number; tipo: 'mural' | 'shout' | 'prank'; conteudo: string | null; expira_em: string
+  jogador_id: number; alvo_jogador_id: number | null; autor: string; alvo: string | null
+}
+
+export const shopT3Catalog = async () => unwrapResult<ShopT3Catalog>(await apiFetch<any>('/api/shop-t3/catalog'))
+export const shopT3Me = async () => unwrapResult<ShopT3Me>(await apiFetch<any>('/api/shop-t3/me'))
+export const shopT3Purchase = async (body: {
+  itemId: string; idempotencyKey: string; recipientId?: number; giftItemId?: string; message?: string; targetId?: number
+}) =>
+  unwrapResult<{ purchaseId: number; chargedGold: number; newBalance: number; grantedItemId: string; replayed: boolean }>(
+    await apiFetch<any>('/api/shop-t3/purchase', { method: 'POST', body: JSON.stringify(body) })
+  )
+export const shopT3Equip = async (slot: string, itemId: string | null) =>
+  unwrapResult<any>(await apiFetch<any>(`/api/shop-t3/equipment/${encodeURIComponent(slot)}`, { method: 'PUT', body: JSON.stringify({ itemId }) }))
+export const shopT3Equipped = async (ids: number[]) =>
+  unwrapResult<{ players: Record<string, ShopT3Equipped>; showcaseSlots: Record<string, number> }>(
+    await apiFetch<any>(`/api/shop-t3/equipped?ids=${ids.filter((x) => x > 0).slice(0, 200).join(',')}`)
+  )
+export const shopT3Feed = async (jogadorId?: number) =>
+  unwrapResult<{ items: ShopT3SocialItem[] }>(
+    await apiFetch<any>(`/api/shop-t3/social/feed${jogadorId ? `?jogadorId=${jogadorId}` : ''}`)
+  )
+export const shopT3Consent = async (id: number, accept: boolean) =>
+  unwrapResult<any>(await apiFetch<any>(`/api/shop-t3/social/${id}/consent`, { method: 'POST', body: JSON.stringify({ accept }) }))
+export const shopT3RemoveSocial = async (id: number) =>
+  unwrapResult<any>(await apiFetch<any>(`/api/shop-t3/social/${id}`, { method: 'DELETE' }))
+export type ShopT3EmoteEvent = { id: number; jogadorId: number; emoteId: string; art: string; at: number }
+export const shopT3SendEmote = async (emoteId: string) =>
+  unwrapResult<{ event: ShopT3EmoteEvent }>(await apiFetch<any>('/api/shop-t3/emotes', { method: 'POST', body: JSON.stringify({ emoteId }) }))
+export const shopT3RecentEmotes = async (since: number) =>
+  unwrapResult<{ events: ShopT3EmoteEvent[]; serverNow: number }>(await apiFetch<any>(`/api/shop-t3/emotes?since=${since}`))

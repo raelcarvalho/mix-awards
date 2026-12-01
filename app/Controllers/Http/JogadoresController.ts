@@ -5,6 +5,7 @@ import CustomResponse from "App/Utils/CustomResponse";
 import { LevelService } from "App/Systems/Level/LevelService";
 import Database from "@ioc:Adonis/Lucid/Database";
 import { DateTime } from "luxon";
+import { CURRENT_SEASON_ID, parseSeasonId as parseConfiguredSeasonId } from "App/Config/Season";
 
 function normalizeName(raw: string): string {
   return (raw || "")
@@ -17,7 +18,6 @@ function normalizeName(raw: string): string {
 
 export default class JogadoresController {
   protected customResponse: CustomResponse;
-  private readonly DEFAULT_SEASON_ID = 2;
   private readonly SEASON_TWO_START_DATE = "2026-05-25";
 
   constructor() {
@@ -25,9 +25,7 @@ export default class JogadoresController {
   }
 
   private parseSeasonId(raw: any): number {
-    const n = Number(raw);
-    if (n === 1 || n === 2) return n;
-    return this.DEFAULT_SEASON_ID;
+    return parseConfiguredSeasonId(raw);
   }
 
   /**
@@ -102,7 +100,7 @@ export default class JogadoresController {
       ? this.parseSeasonId(seasonRaw)
       : monthKey
       ? null
-      : this.DEFAULT_SEASON_ID;
+      : CURRENT_SEASON_ID;
     const partidaSeasonColumn = await Database.from("information_schema.columns")
       .where("table_name", "tb_partidas")
       .where("column_name", "season_id")

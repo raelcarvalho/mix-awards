@@ -67,8 +67,8 @@ export function RadarChart({ stats, size = 200 }: Props) {
       {/* Filled polygon */}
       <polygon
         points={polygonPoints}
-        fill="rgba(192,132,252,0.15)"
-        stroke="rgba(192,132,252,0.7)"
+        fill="color-mix(in srgb, var(--brand) 15%, transparent)"
+        stroke="color-mix(in srgb, var(--brand) 70%, transparent)"
         strokeWidth={1.5}
         style={{ transition: 'all 1.3s cubic-bezier(0.2,0.8,0.2,1)' }}
       />
@@ -80,7 +80,7 @@ export function RadarChart({ stats, size = 200 }: Props) {
           <circle key={i}
             cx={p.x} cy={p.y} r={4}
             fill={s.color}
-            stroke="#09091a"
+            stroke="var(--bg-void)"
             strokeWidth={2}
             style={{ transition: 'all 1.3s cubic-bezier(0.2,0.8,0.2,1)' }}
           />

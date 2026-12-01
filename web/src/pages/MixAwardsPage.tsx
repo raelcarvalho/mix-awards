@@ -141,7 +141,7 @@ function PlayerPortrait({
             borderRadius: '50%',
             objectFit: 'cover',
             border: `2px solid ${glow}`,
-            boxShadow: `0 0 24px ${glow}55`,
+            boxShadow: `0 0 24px color-mix(in srgb, ${glow} 33%, transparent)`,
           }}
         />
       ) : (
@@ -464,7 +464,7 @@ export default function MixAwardsPage() {
           align-items: end;
           justify-content: space-between;
           gap: 16px;
-          border-bottom: 1px solid rgba(255,255,255,.1);
+          border-bottom: 1px solid var(--line);
           padding-bottom: 12px;
         }
         .section-title h2 {
@@ -634,7 +634,7 @@ export default function MixAwardsPage() {
           gap: 10px;
           padding: 7px 8px;
           border-radius: 8px;
-          border: 1px solid rgba(255,255,255,.08);
+          border: 1px solid var(--line);
           background: rgba(255,255,255,.045);
           text-align: left;
         }
@@ -718,7 +718,7 @@ export default function MixAwardsPage() {
           display: grid;
           place-items: center;
           border-radius: 8px;
-          border: 1px solid rgba(255,255,255,.08);
+          border: 1px solid var(--line);
           background: rgba(255,255,255,.035);
           color: ${MUTED};
           font-family: ${MONO};

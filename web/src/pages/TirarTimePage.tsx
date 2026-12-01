@@ -2,6 +2,10 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Btn, Card } from '@/components/ui/Card'
 import { LEVEL_COLOR_BY_ID } from '@/components/profile/PlayerProfilePreview'
 import { useAuth } from '@/hooks/useAuth'
+import { FramedAvatar, Nick, shopAssetUrl, useEmoteFeed, useEquipped } from '@/components/shop/Cosmetics'
+import { normalizeTirarTimeEquipment, tirarTimeTitle } from './TirarTimeCosmetics'
+import { useQuery } from '@tanstack/react-query'
+import type { ShopT3Equipped } from '@/services/api'
 import * as api from '@/services/api'
 import type { MixMapCard, MixMapPlayerStats, MixPlayer, TirarMixSnapshot } from '@/services/api'
 
@@ -10,16 +14,19 @@ type MixPhase = TirarMixSnapshot['fase']
 const CAPTAIN_SLOT_BTN_CLASS =
   '!text-xs sm:!text-sm min-h-[32px] sm:min-h-[34px] !px-3 sm:!px-4'
 
-const TEAM_META: Record<Team, { color: string; soft: string; border: string }> = {
+// T3: Time A joga de TR (utility-orange) e Time B de CT (ct-cyan), como no CS2
+const TEAM_META: Record<Team, { color: string; soft: string; border: string; side: 'TR' | 'CT' }> = {
   A: {
-    color: '#ff6b82',
-    soft: 'rgba(255,107,130,0.13)',
-    border: 'rgba(255,107,130,0.35)',
+    color: 'var(--utility-orange)',
+    soft: 'color-mix(in srgb, var(--utility-orange) 13%, transparent)',
+    border: 'color-mix(in srgb, var(--utility-orange) 35%, transparent)',
+    side: 'TR',
   },
   B: {
-    color: '#5eb7ff',
-    soft: 'rgba(94,183,255,0.13)',
-    border: 'rgba(94,183,255,0.35)',
+    color: 'var(--ct-cyan)',
+    soft: 'color-mix(in srgb, var(--ct-cyan) 13%, transparent)',
+    border: 'color-mix(in srgb, var(--ct-cyan) 35%, transparent)',
+    side: 'CT',
   },
 }
 
@@ -185,28 +192,37 @@ function PlayerChip({
   captain = false,
   compact = false,
   action,
+  eq,
+  emoteArt,
 }: {
   player: MixPlayer
   team: Team
   captain?: boolean
   compact?: boolean
   action?: ReactNode
+  eq?: ShopT3Equipped
+  emoteArt?: string | null
 }) {
   const meta = TEAM_META[team]
   const avatar = avatarSrc(player)
   const level = normalizeLevel((player as any)?.level)
   const levelColor = levelAccentColor(level)
+  const displayEq = normalizeTirarTimeEquipment(eq ?? {})
+  const equippedTitle = tirarTimeTitle(displayEq)
   return (
     <div
-      className='tmx-chip'
+      className={`tmx-chip ${displayEq.pick ? 'cos-card-art' : ''}`}
       style={{
-        border: `1px solid ${meta.border}`,
-        background: captain
+        border: `1px solid ${displayEq.pick ? 'color-mix(in srgb, var(--gold) 55%, transparent)' : meta.border}`,
+        background: displayEq.pick
+          ? `linear-gradient(90deg, color-mix(in srgb, var(--bg-void) 82%, transparent) 0%, color-mix(in srgb, var(--bg-void) 55%, transparent) 55%, color-mix(in srgb, var(--bg-void) 20%, transparent) 100%), url("${shopAssetUrl(displayEq.pick.art)}") center/cover`
+          : captain
           ? `linear-gradient(135deg, ${meta.soft}, rgba(255,255,255,0.03))`
           : 'rgba(255,255,255,0.025)',
         minHeight: compact ? 44 : 62,
       }}
     >
+      <FramedAvatar eq={displayEq} size={compact ? 38 : 50} emoteArt={emoteArt}>
       {avatar ? (
         <img
           src={avatar}
@@ -223,17 +239,18 @@ function PlayerChip({
           style={{
             width: compact ? 30 : 40,
             height: compact ? 30 : 40,
-            background: `linear-gradient(135deg, ${meta.color}, ${meta.color}99)`,
+            background: `linear-gradient(135deg, ${meta.color}, color-mix(in srgb, ${meta.color} 60%, transparent))`,
           }}
         >
           {initials(player.nome)}
         </div>
       )}
+      </FramedAvatar>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, marginBottom: 5 }}>
           <div
             style={{
-              color: '#fff',
+              color: 'var(--ink)',
               fontSize: compact ? 13 : 16,
               fontWeight: 700,
               fontFamily: "'Rajdhani',sans-serif",
@@ -244,16 +261,16 @@ function PlayerChip({
               minWidth: 0,
             }}
           >
-            {player.nome}
-            {captain ? ' (capitão)' : ''}
+            {captain && <span title='Capitão' aria-label='Capitão' style={{ color: 'var(--gold)', marginRight: 5 }}>♛</span>}
+            <Nick eq={displayEq}>{player.nome}</Nick>
           </div>
           <span
             style={{
               color: levelColor,
-              border: `1px solid ${levelColor}88`,
-              background: `${levelColor}1a`,
-              boxShadow: `0 0 10px ${levelColor}22 inset`,
-              borderRadius: 6,
+              border: `1px solid color-mix(in srgb, ${levelColor} 53%, transparent)`,
+              background: `color-mix(in srgb, ${levelColor} 10%, transparent)`,
+              boxShadow: `0 0 10px color-mix(in srgb, ${levelColor} 13%, transparent) inset`,
+              borderRadius: 'var(--radius-sm)',
               fontSize: compact ? 9 : 10,
               fontWeight: 800,
               fontFamily: "'Orbitron',monospace",
@@ -266,9 +283,14 @@ function PlayerChip({
             LV {level}
           </span>
         </div>
+        {equippedTitle && (
+          <span className='cos-title' style={{ marginBottom: 5, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {equippedTitle}
+          </span>
+        )}
         <div
           style={{
-            color: 'rgba(255,255,255,0.76)',
+            color: 'var(--ink-muted)',
             fontSize: compact ? 11 : 12,
             fontFamily: "'Rajdhani',sans-serif",
             display: 'flex',
@@ -316,7 +338,7 @@ function EmptySlot({ team, label, action }: { team: Team; label: string; action?
       <div className='tmx-avatar tmx-avatar-empty' />
       <div
         style={{
-          color: 'rgba(255,255,255,0.34)',
+          color: 'var(--ink-muted)',
           fontSize: 12,
           fontFamily: "'Rajdhani',sans-serif",
           letterSpacing: 0.8,
@@ -341,13 +363,179 @@ function EmptySlot({ team, label, action }: { team: Team; label: string; action?
   )
 }
 
-function TeamHeader({ team, captainName }: { team: Team; captainName?: string | null }) {
+function TeamHeader({ team, captainName, vsArt }: { team: Team; captainName?: string | null; vsArt?: string | null }) {
   const isA = team === 'A'
   const safeCaptain = String(captainName || '').trim()
   const title = safeCaptain ? `Time ${safeCaptain}` : `Time ${team}`
   return (
-    <div className={`tmx-team-title ${isA ? 'is-red' : 'is-blue'}`}>
+    <div
+      className={`tmx-team-title ${isA ? 'is-red' : 'is-blue'}`}
+      style={
+        vsArt
+          ? {
+              backgroundImage: `linear-gradient(90deg, color-mix(in srgb, var(--bg-void) 78%, transparent) 0%, color-mix(in srgb, var(--bg-void) 35%, transparent) 60%, transparent 100%), url("${shopAssetUrl(vsArt)}")`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }
+          : undefined
+      }
+    >
       <div className='tmx-team-title-main'>{title}</div>
+      <span className='tmx-side-tag' style={{ color: TEAM_META[team].color, borderColor: TEAM_META[team].border }}>
+        {TEAM_META[team].side}
+      </span>
+    </div>
+  )
+}
+
+
+/** Botão "Sair" compacto, junto do jogador/capitão que está na sessão. */
+function LeaveButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <button
+      type='button'
+      className='tmx-leave-btn'
+      disabled={busy}
+      onClick={(e) => { e.stopPropagation(); onClick() }}
+      title='Sair da sessão'
+    >
+      {busy ? 'Saindo...' : 'Sair'}
+    </button>
+  )
+}
+
+// ── T3 · Pick Mix: barra de etapas, timer, equilíbrio, menu e VS ─────────────
+const DRAFT_STEPS = ['Capitães', 'Lobby', 'Picks', 'Mapa', 'Pronto'] as const
+
+function StepBar({ current, children }: { current: number; children?: ReactNode }) {
+  return (
+    <div className='tmx-stepbar ma-panel'>
+      <ol className='tmx-steps' aria-label='Etapas do draft'>
+        {DRAFT_STEPS.map((label, i) => {
+          const state = i < current ? 'is-done' : i === current ? 'is-current' : ''
+          return (
+            <li key={label} className={`tmx-step ${state}`} aria-current={i === current ? 'step' : undefined}>
+              <span className='tmx-step-dot'>{i < current ? '✓' : i + 1}</span>
+              <span className='tmx-step-label'>{label}</span>
+            </li>
+          )
+        })}
+      </ol>
+      {children ? <div className='tmx-step-info'>{children}</div> : null}
+    </div>
+  )
+}
+
+/** Anel de timer: esvazia conforme os segundos acabam; fica vermelho nos últimos 5s. */
+function TimerRing({ seconds, total, color }: { seconds: number; total: number; color: string }) {
+  const r = 17
+  const c = 2 * Math.PI * r
+  const pct = total > 0 ? Math.max(0, Math.min(1, seconds / total)) : 0
+  const ringColor = seconds <= 5 ? 'var(--negative)' : color
+  return (
+    <span className='tmx-timer-ring' role='timer' aria-label={`${seconds} segundos`}>
+      <svg width='42' height='42' viewBox='0 0 42 42' aria-hidden>
+        <circle cx='21' cy='21' r={r} style={{ fill: 'none', stroke: 'var(--bg-raised)', strokeWidth: 3 }} />
+        <circle
+          cx='21'
+          cy='21'
+          r={r}
+          style={{
+            fill: 'none',
+            stroke: ringColor,
+            strokeWidth: 3,
+            strokeDasharray: c,
+            strokeDashoffset: c * (1 - pct),
+            strokeLinecap: 'round',
+            transform: 'rotate(-90deg)',
+            transformOrigin: 'center',
+            transition: 'stroke-dashoffset 1s linear, stroke var(--dur-base)',
+          }}
+        />
+      </svg>
+      <b style={{ color: ringColor }}>{seconds}</b>
+    </span>
+  )
+}
+
+type BalanceSide = { players: MixPlayer[] }
+/** Força estimada do time = soma de (ADR/100 + K/D/A) dos jogadores já no time. */
+function teamStrength(side: BalanceSide) {
+  return side.players.reduce((acc, p) => acc + toNumber(p.adr) / 100 + toNumber(p.kda_player), 0)
+}
+
+function BalanceMeter({ a, b, nameA, nameB }: { a: BalanceSide; b: BalanceSide; nameA: string; nameB: string }) {
+  const sa = teamStrength(a)
+  const sb = teamStrength(b)
+  const total = sa + sb
+  if (!a.players.length || !b.players.length || total <= 0) return null
+  const pa = Math.round((sa / total) * 100)
+  const pb = 100 - pa
+  const diff = Math.abs(pa - pb)
+  const verdict = diff <= 6 ? 'Equilibrado' : `Vantagem ${pa > pb ? nameA : nameB}`
+  return (
+    <div className='tmx-balance' title='Força = soma de ADR/100 + K/D/A dos jogadores de cada time'>
+      <div className='tmx-balance-head'>
+        <span className='ma-eyebrow ma-eyebrow--plain'>Equilíbrio A × B</span>
+        <span style={{ color: diff <= 6 ? 'var(--positive)' : 'var(--ink-muted)', fontWeight: 700, fontSize: 13 }}>{verdict}</span>
+      </div>
+      <div className='tmx-balance-track'>
+        <span style={{ width: `${pa}%`, background: TEAM_META.A.color }} />
+        <span style={{ flex: 1, background: TEAM_META.B.color }} />
+        <i style={{ left: '50%' }} />
+      </div>
+      <div className='tmx-balance-foot'>
+        <span style={{ color: TEAM_META.A.color }}>{pa}% · {nameA}</span>
+        <span style={{ color: TEAM_META.B.color }}>{nameB} · {pb}%</span>
+      </div>
+    </div>
+  )
+}
+
+/** Tela de "VS" com os capitães quando os dois times fecham. */
+function VersusOverlay({
+  captainA,
+  captainB,
+  nameA,
+  nameB,
+  onClose,
+  vsArt,
+}: {
+  captainA: MixPlayer | null
+  captainB: MixPlayer | null
+  nameA: string
+  nameB: string
+  onClose: () => void
+  vsArt?: string | null
+}) {
+  useEffect(() => {
+    const t = window.setTimeout(onClose, 3800)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => { window.clearTimeout(t); window.removeEventListener('keydown', onKey) }
+  }, [onClose])
+  const side = (team: Team, cap: MixPlayer | null, name: string) => {
+    const av = avatarSrc(cap)
+    return (
+      <div className={`tmx-vs-side is-${team}`} style={{ ['--team' as string]: TEAM_META[team].color }}>
+        {av ? <img src={av} alt='' className='tmx-vs-avatar' /> : <div className='tmx-vs-avatar'>{initials(cap?.nome || team)}</div>}
+        <span className='tmx-vs-tag'>{TEAM_META[team].side}</span>
+        <b className='tmx-vs-name'>{name}</b>
+      </div>
+    )
+  }
+  return (
+    <div
+      className='tmx-vs-overlay'
+      role='dialog'
+      aria-label='Times definidos'
+      onClick={onClose}
+      style={vsArt ? { backgroundImage: `linear-gradient(color-mix(in srgb, var(--bg-void) 70%, transparent), color-mix(in srgb, var(--bg-void) 88%, transparent)), url("${vsArt}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
+    >
+      {side('A', captainA, nameA)}
+      <div className='tmx-vs-mark'>VS</div>
+      {side('B', captainB, nameB)}
+      <span className='tmx-vs-hint'>Times definidos · clique para continuar</span>
     </div>
   )
 }
@@ -385,21 +573,22 @@ function TeamAggregateCard({
   maxAdr: number
   maxKda: number
 }) {
-  const accent = team === 'A' ? '#ff6b82' : '#5eb7ff'
+  const accent = team === 'A' ? 'var(--utility-orange)' : 'var(--ct-cyan)'
   const adrPct = toPercent(stats.avgAdr, maxAdr)
   const kdaPct = toPercent(stats.avgKda, maxKda)
   const wrPct = toPercent(stats.avgWinRate, 100)
+  if (stats.playersCount === 0) return null
   return (
     <div className='tmx-agg-card'>
       <div
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          borderRadius: 999,
+          borderRadius: 'var(--radius-full)',
           padding: '3px 10px',
-          border: `1px solid ${accent}55`,
-          color: '#fff',
-          background: `${accent}22`,
+          border: `1px solid color-mix(in srgb, ${accent} 33%, transparent)`,
+          color: 'var(--ink)',
+          background: `color-mix(in srgb, ${accent} 13%, transparent)`,
           fontSize: 12,
           fontFamily: "'Rajdhani',sans-serif",
           fontWeight: 800,
@@ -454,18 +643,18 @@ function TeamTopMapsCard({
   team: Team
   maps: TeamTopMapStat[]
 }) {
-  const accent = team === 'A' ? '#ff6b82' : '#5eb7ff'
+  const accent = team === 'A' ? 'var(--utility-orange)' : 'var(--ct-cyan)'
   return (
     <div className='tmx-topmaps-card'>
       <div
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          borderRadius: 999,
+          borderRadius: 'var(--radius-full)',
           padding: '3px 10px',
-          border: `1px solid ${accent}55`,
+          border: `1px solid color-mix(in srgb, ${accent} 33%, transparent)`,
           color: '#ffffff',
-          background: `${accent}22`,
+          background: `color-mix(in srgb, ${accent} 13%, transparent)`,
           fontSize: 12,
           fontFamily: "'Rajdhani',sans-serif",
           fontWeight: 800,
@@ -533,7 +722,7 @@ function MapStatsProjection({
   const teamRowsB = buildRows('B')
 
   const renderRow = (row: MixMapPlayerStats | null, idx: number, side: Team) => {
-    const tone = side === 'A' ? '#ff9fb1' : '#8dd3ff'
+    const tone = side === 'A' ? 'var(--utility-orange)' : 'var(--ct-cyan)'
     if (!row) {
       return (
         <div key={`${side}-empty-${idx}`} className='tmx-proj-player is-empty'>
@@ -639,7 +828,7 @@ function AcceptMatchModal({
       <div
         style={{
           width: 'min(560px, 96vw)',
-          borderRadius: 16,
+          borderRadius: 'var(--radius-lg)',
           border: '2px solid #16a34a',
           background: 'linear-gradient(180deg, rgba(8,30,16,.98), rgba(4,16,9,.98))',
           boxShadow: '0 0 0 1px rgba(34,197,94,.25), 0 24px 80px rgba(0,0,0,.7), 0 0 36px rgba(34,197,94,.35)',
@@ -653,8 +842,8 @@ function AcceptMatchModal({
             fontWeight: 900,
             letterSpacing: 2,
             fontSize: 'clamp(18px,2.6vw,24px)',
-            color: '#4ade80',
-            textShadow: '0 0 16px rgba(74,222,128,.5)',
+            color: 'var(--positive)',
+            textShadow: '0 0 16px color-mix(in srgb, var(--positive) 50%, transparent)',
           }}
         >
           A SUA PARTIDA ESTÁ PRONTA!
@@ -664,7 +853,7 @@ function AcceptMatchModal({
             marginTop: 6,
             fontFamily: "'Rajdhani',sans-serif",
             fontWeight: 700,
-            color: 'rgba(255,255,255,.7)',
+            color: 'var(--ink-muted)',
             fontSize: 14,
           }}
         >
@@ -674,7 +863,7 @@ function AcceptMatchModal({
         <div
           style={{
             height: 6,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-xs)',
             background: 'rgba(255,255,255,.12)',
             overflow: 'hidden',
             margin: '12px auto 0',
@@ -685,8 +874,8 @@ function AcceptMatchModal({
             style={{
               height: '100%',
               width: `${total ? (aceitos / total) * 100 : 0}%`,
-              background: 'linear-gradient(90deg,#16a34a,#4ade80)',
-              borderRadius: 3,
+              background: 'linear-gradient(90deg,#16a34a,var(--positive))',
+              borderRadius: 'var(--radius-xs)',
               transition: 'width .3s ease',
             }}
           />
@@ -726,8 +915,8 @@ function AcceptMatchModal({
                         height: 46,
                         borderRadius: '50%',
                         objectFit: 'cover',
-                        border: `2px solid ${p.aceitou ? '#4ade80' : 'rgba(255,255,255,.25)'}`,
-                        boxShadow: p.aceitou ? '0 0 12px rgba(74,222,128,.5)' : 'none',
+                        border: `2px solid ${p.aceitou ? 'var(--positive)' : 'rgba(255,255,255,.25)'}`,
+                        boxShadow: p.aceitou ? '0 0 12px color-mix(in srgb, var(--positive) 50%, transparent)' : 'none',
                       }}
                       onError={(e) => {
                         ;(e.target as HTMLImageElement).style.display = 'none'
@@ -740,14 +929,14 @@ function AcceptMatchModal({
                         height: 46,
                         borderRadius: '50%',
                         background: 'rgba(255,255,255,.08)',
-                        border: `2px solid ${p.aceitou ? '#4ade80' : 'rgba(255,255,255,.25)'}`,
+                        border: `2px solid ${p.aceitou ? 'var(--positive)' : 'rgba(255,255,255,.25)'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontFamily: "'Orbitron',monospace",
                         fontWeight: 800,
                         fontSize: 13,
-                        color: '#fff',
+                        color: 'var(--ink)',
                       }}
                     >
                       {initials(p.nome)}
@@ -766,8 +955,8 @@ function AcceptMatchModal({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontSize: 10,
-                      color: '#fff',
+                      fontSize: 11,
+                      color: 'var(--ink)',
                       fontWeight: 900,
                     }}
                   >
@@ -810,7 +999,7 @@ function AcceptMatchModal({
               marginTop: 8,
               fontFamily: "'Rajdhani',sans-serif",
               fontWeight: 700,
-              color: 'rgba(255,255,255,.55)',
+              color: 'var(--ink-muted)',
               fontSize: 13,
             }}
           >
@@ -842,6 +1031,8 @@ export default function TirarTimePage() {
   const [mapStatsOpen, setMapStatsOpen] = useState<Record<string, boolean>>({})
   const [mapProjectionKey, setMapProjectionKey] = useState<string | null>(null)
   const [mapImageTry, setMapImageTry] = useState<Record<string, number>>({})
+  const [vsSeenFor, setVsSeenFor] = useState<number | null>(null)
+  const timerTotalRef = useRef<{ key: string; total: number }>({ key: '', total: 20 })
 
   const mountedRef = useRef(true)
   const pollLockRef = useRef(false)
@@ -1147,6 +1338,76 @@ export default function TirarTimePage() {
     snapshot.mapDraft.veto.turn === myTeam &&
     !busy
 
+  // Etapa atual da barra: Capitães → Lobby → Picks → Mapa → Pronto
+  const captainsCount = (snapshot?.teams?.A?.captain ? 1 : 0) + (snapshot?.teams?.B?.captain ? 1 : 0)
+  const stepIndex = !snapshot
+    ? 0
+    : isMapFlow
+    ? mapStage === 'done'
+      ? 4
+      : 3
+    : snapshot.fase === 'finalizado'
+    ? 3
+    : snapshot.fase === 'draft' || snapshot.fase === 'dice'
+    ? 2
+    : snapshot.fase === 'aguardando_capitaes' && captainsCount < 2
+    ? 0
+    : 1
+
+  // Timer da vez (pick ou veto) e o total observado para o anel
+  const turnTeam: Team | null = isMapFlow
+    ? mapStage === 'veto'
+      ? (snapshot?.mapDraft?.veto.turn as Team | null) ?? null
+      : null
+    : snapshot?.fase === 'draft'
+    ? (snapshot.draft.pickTurn as Team | null) ?? null
+    : null
+  const turnSeconds = isMapFlow ? snapshot?.mapDraft?.vetoSecondsLeft ?? 0 : snapshot?.draft.pickSecondsLeft ?? 0
+  const turnKey = `${isMapFlow ? 'veto' : 'pick'}-${turnTeam}-${(snapshot?.teams?.A?.picks?.length ?? 0) + (snapshot?.teams?.B?.picks?.length ?? 0)}-${snapshot?.mapDraft?.maps?.filter((m) => m.banido).length ?? 0}`
+  if (turnTeam && timerTotalRef.current.key !== turnKey) {
+    timerTotalRef.current = { key: turnKey, total: Math.max(turnSeconds, 1) }
+  }
+  const turnTotal = Math.max(timerTotalRef.current.total, turnSeconds, 1)
+
+  const firstFreeSlot = (() => {
+    const used = new Set((snapshot?.pool || []).map((p: any) => Number(p?.pool_slot)))
+    for (let i = 1; i <= 8; i += 1) if (!used.has(i)) return i
+    return null
+  })()
+  const meInPool = !!snapshot && snapshot.me.role !== 'fora'
+  const showVersus =
+    !!snapshot &&
+    snapshot.fase === 'finalizado' &&
+    !!snapshot.teams.A.captain &&
+    !!snapshot.teams.B.captain &&
+    vsSeenFor !== snapshot.id
+
+  const inSession = !!snapshot && snapshot.me.role !== 'fora'
+  const { emoteOf, showLocal } = useEmoteFeed(isLogged && !!snapshot)
+  const { data: shopMe } = useQuery({ queryKey: ['shop-t3-me'], queryFn: api.shopT3Me, enabled: isLogged, staleTime: 60_000 })
+  const { data: shopCatalog } = useQuery({ queryKey: ['shop-t3-catalog'], queryFn: api.shopT3Catalog, staleTime: 300_000 })
+  const myEmotes = (shopCatalog?.items ?? []).filter((i) => i.kind === 'emote' && shopMe?.ownedItemIds.includes(i.id))
+  const [emoteCooldown, setEmoteCooldown] = useState(false)
+  const sendEmote = async (emoteId: string) => {
+    if (emoteCooldown) return
+    setEmoteCooldown(true)
+    window.setTimeout(() => setEmoteCooldown(false), 2500)
+    try {
+      const { event } = await api.shopT3SendEmote(emoteId)
+      showLocal(event.jogadorId, event.art, event.id)
+    } catch (e: any) {
+      showToast(e?.message || 'Não foi possível enviar o emote.', 'err')
+    }
+  }
+
+  const equippedOf = useEquipped([
+    snapshot?.teams?.A?.captain?.jogador_id,
+    snapshot?.teams?.B?.captain?.jogador_id,
+    ...(snapshot?.teams?.A?.picks || []).map((p) => p.jogador_id),
+    ...(snapshot?.teams?.B?.picks || []).map((p) => p.jogador_id),
+    ...(snapshot?.pool || []).map((p) => p.jogador_id),
+  ])
+
   const poolSlots = useMemo(() => {
     const slotMap = new Map<number, MixPlayer>()
     const overflow: MixPlayer[] = []
@@ -1394,7 +1655,7 @@ export default function TirarTimePage() {
           alignItems: 'center',
           justifyContent: 'center',
           minHeight: '50vh',
-          color: 'rgba(255,255,255,0.36)',
+          color: 'var(--ink-muted)',
           fontFamily: "'Rajdhani',sans-serif",
         }}
       >
@@ -1418,12 +1679,12 @@ export default function TirarTimePage() {
           box-shadow: inset 0 0 28px rgba(7,12,30,0.44);
         }
         .tmx-side-panel.is-red {
-          background: linear-gradient(180deg, rgba(255,107,130,0.2), rgba(9,14,35,0.86) 28%, rgba(9,14,35,0.985)) !important;
-          border-color: rgba(255,107,130,0.4) !important;
+          background: linear-gradient(180deg, color-mix(in srgb, var(--utility-orange) 20%, transparent), rgba(9,14,35,0.86) 28%, rgba(9,14,35,0.985)) !important;
+          border-color: color-mix(in srgb, var(--utility-orange) 40%, transparent) !important;
         }
         .tmx-side-panel.is-blue {
-          background: linear-gradient(180deg, rgba(94,183,255,0.2), rgba(9,14,35,0.86) 28%, rgba(9,14,35,0.985)) !important;
-          border-color: rgba(94,183,255,0.4) !important;
+          background: linear-gradient(180deg, color-mix(in srgb, var(--ct-cyan) 20%, transparent), rgba(9,14,35,0.86) 28%, rgba(9,14,35,0.985)) !important;
+          border-color: color-mix(in srgb, var(--ct-cyan) 40%, transparent) !important;
         }
         .tmx-center-panel {
           background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.08), transparent 32%), linear-gradient(180deg, rgba(255,255,255,0.06), rgba(9,14,35,0.94) 20%, rgba(9,14,35,0.995)) !important;
@@ -1444,7 +1705,7 @@ export default function TirarTimePage() {
           gap: 4px;
           padding: 2px 7px;
           border-radius: 999px;
-          border: 1px solid rgba(255,255,255,0.22);
+          border: 1px solid var(--line-strong);
           background: rgba(0,0,0,0.24);
           line-height: 1;
         }
@@ -1467,22 +1728,22 @@ export default function TirarTimePage() {
         .tmx-team-title {
           border-radius: 14px;
           padding: 12px 14px;
-          border: 1px solid rgba(255,255,255,0.14);
+          border: 1px solid var(--line-strong);
           background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
         }
         .tmx-team-title.is-red {
-          border-color: rgba(255,107,130,0.52);
-          box-shadow: inset 0 0 22px rgba(255,107,130,0.1), 0 0 12px rgba(255,107,130,0.16);
+          border-color: color-mix(in srgb, var(--utility-orange) 52%, transparent);
+          box-shadow: inset 0 0 22px color-mix(in srgb, var(--utility-orange) 10%, transparent), 0 0 12px color-mix(in srgb, var(--utility-orange) 16%, transparent);
         }
         .tmx-team-title.is-blue {
-          border-color: rgba(94,183,255,0.52);
-          box-shadow: inset 0 0 22px rgba(94,183,255,0.1), 0 0 12px rgba(94,183,255,0.16);
+          border-color: color-mix(in srgb, var(--ct-cyan) 52%, transparent);
+          box-shadow: inset 0 0 22px color-mix(in srgb, var(--ct-cyan) 10%, transparent), 0 0 12px color-mix(in srgb, var(--ct-cyan) 16%, transparent);
         }
         .tmx-team-title-kicker {
           font-family: 'Rajdhani', sans-serif;
           font-size: 10px;
           letter-spacing: 1.8px;
-          color: rgba(255,255,255,0.52);
+          color: var(--ink-muted);
           margin-bottom: 3px;
           font-weight: 700;
         }
@@ -1503,14 +1764,14 @@ export default function TirarTimePage() {
           font-family: 'Rajdhani', sans-serif;
           font-size: 11px;
           letter-spacing: .7px;
-          color: rgba(255,255,255,0.58);
+          color: var(--ink-muted);
           font-weight: 700;
         }
         .tmx-team-title.is-red .tmx-team-title-main {
-          text-shadow: 0 0 18px rgba(255,107,130,0.35);
+          text-shadow: 0 0 18px color-mix(in srgb, var(--utility-orange) 35%, transparent);
         }
         .tmx-team-title.is-blue .tmx-team-title-main {
-          text-shadow: 0 0 18px rgba(94,183,255,0.35);
+          text-shadow: 0 0 18px color-mix(in srgb, var(--ct-cyan) 35%, transparent);
         }
         .tmx-team-column {
           min-height: 100%;
@@ -1520,7 +1781,7 @@ export default function TirarTimePage() {
         .tmx-agg-card {
           margin-top: 12px;
           border-radius: 13px;
-          border: 1px solid rgba(255,255,255,0.14);
+          border: 1px solid var(--line-strong);
           background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
           padding: 11px 12px 12px;
           display: flex;
@@ -1531,7 +1792,7 @@ export default function TirarTimePage() {
         .tmx-topmaps-card {
           margin-top: 10px;
           border-radius: 13px;
-          border: 1px solid rgba(255,255,255,0.18);
+          border: 1px solid var(--line-strong);
           background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
           padding: 11px 12px 12px;
           display: flex;
@@ -1583,7 +1844,7 @@ export default function TirarTimePage() {
           margin-right: 3px;
         }
         .tmx-agg-fill.is-topmap {
-          background: #22d3ee;
+          background: var(--ct-cyan);
         }
         .tmx-topmap-meta {
           color: rgba(255,255,255,0.82);
@@ -1593,14 +1854,14 @@ export default function TirarTimePage() {
           font-weight: 700;
         }
         .tmx-agg-sub {
-          color: rgba(255,255,255,0.7);
+          color: var(--ink-muted);
           font-family: 'Rajdhani', sans-serif;
           font-size: 13px;
           line-height: 1.28;
           font-weight: 600;
         }
         .tmx-agg-divider {
-          border-top: 1px solid rgba(255,255,255,0.12);
+          border-top: 1px solid var(--line-strong);
           margin: 2px 0 1px;
         }
         .tmx-agg-row {
@@ -1645,7 +1906,7 @@ export default function TirarTimePage() {
         }
         .tmx-agg-foot {
           margin-top: auto;
-          color: rgba(255,255,255,0.55);
+          color: var(--ink-muted);
           font-family: 'Rajdhani', sans-serif;
           font-size: 12px;
           letter-spacing: .4px;
@@ -1683,7 +1944,7 @@ export default function TirarTimePage() {
         }
         .tmx-slot-card {
           border-radius: 12px;
-          border: 1px solid rgba(255,255,255,0.12);
+          border: 1px solid var(--line-strong);
           background: linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
           padding: 8px;
           min-height: 120px;
@@ -1709,7 +1970,7 @@ export default function TirarTimePage() {
           font-weight: 700;
         }
         .tmx-slot-status {
-          color: rgba(255,255,255,0.55);
+          color: var(--ink-muted);
           font-family: 'Rajdhani', sans-serif;
           font-size: 11px;
           letter-spacing: .6px;
@@ -1717,7 +1978,7 @@ export default function TirarTimePage() {
         }
         .tmx-slot-meta {
           margin-top: auto;
-          color: rgba(255,255,255,0.7);
+          color: var(--ink-muted);
           font-family: 'Rajdhani', sans-serif;
           font-size: 12px;
           font-weight: 700;
@@ -1725,8 +1986,8 @@ export default function TirarTimePage() {
         }
         .tmx-slot-join-btn {
           margin-top: auto;
-          border: 1px solid rgba(34,211,238,0.45);
-          background: rgba(34,211,238,0.12);
+          border: 1px solid color-mix(in srgb, var(--ct-cyan) 45%, transparent);
+          background: color-mix(in srgb, var(--ct-cyan) 12%, transparent);
           color: #8be9ff;
           border-radius: 8px;
           height: 30px;
@@ -1738,8 +1999,8 @@ export default function TirarTimePage() {
           transition: all .2s ease;
         }
         .tmx-slot-join-btn:hover:not(:disabled) {
-          border-color: rgba(34,211,238,0.8);
-          background: rgba(34,211,238,0.2);
+          border-color: color-mix(in srgb, var(--ct-cyan) 80%, transparent);
+          background: color-mix(in srgb, var(--ct-cyan) 20%, transparent);
           color: #d8fbff;
         }
         .tmx-slot-join-btn:disabled {
@@ -1748,7 +2009,7 @@ export default function TirarTimePage() {
         }
         .tmx-pool-card {
           border-radius: 12px;
-          border: 1px solid rgba(255,255,255,0.1);
+          border: 1px solid var(--line);
           background: linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
           padding: 10px 10px;
           color: #fff;
@@ -1763,7 +2024,7 @@ export default function TirarTimePage() {
         }
         .tmx-pool-card:hover {
           transform: translateY(-2px);
-          border-color: rgba(192,132,252,0.48);
+          border-color: color-mix(in srgb, var(--brand) 48%, transparent);
         }
         .tmx-pool-card.is-locked {
           cursor: not-allowed;
@@ -1789,7 +2050,7 @@ export default function TirarTimePage() {
           align-items: center;
           justify-content: center;
           min-width: 20px;
-          color: rgba(255,255,255,0.78);
+          color: var(--ink-muted);
           font-size: 12px;
           font-family: 'Orbitron', monospace;
           font-weight: 700;
@@ -1913,7 +2174,7 @@ export default function TirarTimePage() {
           gap: 12px;
         }
         .tmx-caption {
-          color: rgba(255,255,255,0.64);
+          color: var(--ink-muted);
           font-size: 12px;
           font-family: 'Rajdhani', sans-serif;
           letter-spacing: .7px;
@@ -1927,7 +2188,7 @@ export default function TirarTimePage() {
         }
         .tmx-map-card {
           border-radius: 13px;
-          border: 1px solid rgba(255,255,255,.16);
+          border: 1px solid var(--line-strong);
           background: linear-gradient(170deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
           padding: 10px 10px 13px;
           display: flex;
@@ -1939,7 +2200,7 @@ export default function TirarTimePage() {
         }
         .tmx-map-card:hover {
           transform: none;
-          border-color: rgba(192,132,252,.45);
+          border-color: color-mix(in srgb, var(--brand) 45%, transparent);
         }
         .tmx-map-card.is-disabled {
           cursor: default;
@@ -1949,9 +2210,9 @@ export default function TirarTimePage() {
           opacity: .68;
         }
         .tmx-map-card.is-selected {
-          border-color: rgba(192,132,252,.86);
-          box-shadow: 0 0 0 1px rgba(192,132,252,.48), 0 0 22px rgba(192,132,252,.32);
-          background: linear-gradient(170deg, rgba(192,132,252,.16), rgba(129,140,248,.08));
+          border-color: color-mix(in srgb, var(--brand) 86%, transparent);
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 48%, transparent), 0 0 22px color-mix(in srgb, var(--brand) 32%, transparent);
+          background: linear-gradient(170deg, color-mix(in srgb, var(--brand) 16%, transparent), rgba(129,140,248,.08));
         }
         .tmx-map-topline {
           display: flex;
@@ -1961,7 +2222,7 @@ export default function TirarTimePage() {
           min-height: 26px;
         }
         .tmx-map-stats-btn {
-          border: 1px solid rgba(255,255,255,.22);
+          border: 1px solid var(--line-strong);
           background: rgba(255,255,255,.05);
           color: #fff;
           border-radius: 7px;
@@ -1979,7 +2240,7 @@ export default function TirarTimePage() {
         .tmx-map-media {
           position: relative;
           border-radius: 10px;
-          border: 1px solid rgba(255,255,255,.14);
+          border: 1px solid var(--line-strong);
           overflow: hidden;
           height: 150px;
           background: linear-gradient(180deg, rgba(7,11,24,.7), rgba(7,11,24,.96));
@@ -2007,12 +2268,12 @@ export default function TirarTimePage() {
         }
         .tmx-map-door.left {
           left: 0;
-          background: linear-gradient(90deg, rgba(255,107,130,.8), rgba(255,107,130,.32));
+          background: linear-gradient(90deg, color-mix(in srgb, var(--utility-orange) 80%, transparent), color-mix(in srgb, var(--utility-orange) 32%, transparent));
           transform: translateX(-102%);
         }
         .tmx-map-door.right {
           right: 0;
-          background: linear-gradient(270deg, rgba(94,183,255,.8), rgba(94,183,255,.32));
+          background: linear-gradient(270deg, color-mix(in srgb, var(--ct-cyan) 80%, transparent), color-mix(in srgb, var(--ct-cyan) 32%, transparent));
           transform: translateX(102%);
         }
         .tmx-map-media.is-stats .tmx-map-door {
@@ -2050,13 +2311,13 @@ export default function TirarTimePage() {
           overflow-wrap: anywhere;
         }
         .tmx-map-stat-row.left b {
-          color: #ff9fb1;
+          color: var(--utility-orange);
         }
         .tmx-map-stat-row.right {
           text-align: right;
         }
         .tmx-map-stat-row.right b {
-          color: #8dd3ff;
+          color: var(--ct-cyan);
         }
         .tmx-proj-overlay {
           position: fixed;
@@ -2074,7 +2335,7 @@ export default function TirarTimePage() {
           width: min(980px, 100%);
           max-height: min(88vh, 760px);
           border-radius: 16px;
-          border: 1px solid rgba(255,255,255,0.2);
+          border: 1px solid var(--line-strong);
           background: linear-gradient(180deg, rgba(9,15,36,0.96), rgba(8,12,28,0.98));
           box-shadow: 0 24px 80px rgba(0,0,0,.45), inset 0 0 24px rgba(255,255,255,.04);
           overflow: hidden;
@@ -2094,12 +2355,12 @@ export default function TirarTimePage() {
         }
         .tmx-proj-door.left {
           left: 0;
-          background: linear-gradient(90deg, rgba(255,107,130,.82), rgba(255,107,130,.34));
+          background: linear-gradient(90deg, color-mix(in srgb, var(--utility-orange) 82%, transparent), color-mix(in srgb, var(--utility-orange) 34%, transparent));
           animation-name: tmxProjDoorLeft;
         }
         .tmx-proj-door.right {
           right: 0;
-          background: linear-gradient(270deg, rgba(94,183,255,.82), rgba(94,183,255,.34));
+          background: linear-gradient(270deg, color-mix(in srgb, var(--ct-cyan) 82%, transparent), color-mix(in srgb, var(--ct-cyan) 34%, transparent));
           animation-name: tmxProjDoorRight;
         }
         @keyframes tmxProjDoorLeft {
@@ -2118,11 +2379,11 @@ export default function TirarTimePage() {
           align-items: center;
           gap: 12px;
           padding: 14px 16px 12px;
-          border-bottom: 1px solid rgba(255,255,255,0.12);
+          border-bottom: 1px solid var(--line-strong);
           background: rgba(255,255,255,0.03);
         }
         .tmx-proj-kicker {
-          color: rgba(255,255,255,0.62);
+          color: var(--ink-muted);
           font-family: 'Rajdhani', sans-serif;
           font-size: 11px;
           letter-spacing: 1.6px;
@@ -2139,7 +2400,7 @@ export default function TirarTimePage() {
           text-transform: lowercase;
         }
         .tmx-proj-close {
-          border: 1px solid rgba(255,255,255,.24);
+          border: 1px solid var(--line-strong);
           background: rgba(255,255,255,.08);
           color: #fff;
           border-radius: 10px;
@@ -2172,7 +2433,7 @@ export default function TirarTimePage() {
         }
         .tmx-proj-team {
           border-radius: 12px;
-          border: 1px solid rgba(255,255,255,.16);
+          border: 1px solid var(--line-strong);
           background: rgba(255,255,255,.03);
           padding: 10px;
           display: flex;
@@ -2180,12 +2441,12 @@ export default function TirarTimePage() {
           gap: 8px;
         }
         .tmx-proj-team.is-red {
-          border-color: rgba(255,107,130,.44);
-          background: linear-gradient(180deg, rgba(255,107,130,.12), rgba(9,14,35,.55));
+          border-color: color-mix(in srgb, var(--utility-orange) 44%, transparent);
+          background: linear-gradient(180deg, color-mix(in srgb, var(--utility-orange) 12%, transparent), rgba(9,14,35,.55));
         }
         .tmx-proj-team.is-blue {
-          border-color: rgba(94,183,255,.44);
-          background: linear-gradient(180deg, rgba(94,183,255,.12), rgba(9,14,35,.55));
+          border-color: color-mix(in srgb, var(--ct-cyan) 44%, transparent);
+          background: linear-gradient(180deg, color-mix(in srgb, var(--ct-cyan) 12%, transparent), rgba(9,14,35,.55));
         }
         .tmx-proj-team-title {
           color: #fff;
@@ -2200,7 +2461,7 @@ export default function TirarTimePage() {
         }
         .tmx-proj-player {
           border-radius: 10px;
-          border: 1px solid rgba(255,255,255,.16);
+          border: 1px solid var(--line-strong);
           background: rgba(255,255,255,.05);
           padding: 8px 10px;
           display: flex;
@@ -2265,7 +2526,7 @@ export default function TirarTimePage() {
           text-transform: lowercase;
         }
         .tmx-map-tag {
-          color: rgba(255,255,255,.78);
+          color: var(--ink-muted);
           font-family: 'Rajdhani', sans-serif;
           font-size: 12px;
           font-weight: 700;
@@ -2373,274 +2634,179 @@ export default function TirarTimePage() {
             grid-template-columns: 1fr;
           }
         }
+
+        /* ── T3 · Pick Mix ───────────────────────────────────────── */
+        .tmx-strip { position: relative; z-index: 30; isolation: isolate; min-height: 64px; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: var(--radius-lg); }
+        .tmx-more-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 210px; padding: 6px; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-md); box-shadow: var(--elev-1); animation: fadeIn var(--dur-base) var(--ease-snap) both; }
+        .tmx-more-menu button { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: transparent; border-radius: var(--radius-sm); font: 700 14px var(--font-ui); cursor: pointer; }
+        .tmx-more-menu button:hover:not(:disabled) { background: var(--bg-panel); }
+        .tmx-more-menu button:disabled { opacity: .5; cursor: not-allowed; }
+
+        .tmx-stepbar { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--radius-lg); }
+        .tmx-steps { display: flex; align-items: center; gap: 0; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+        .tmx-step { display: flex; align-items: center; gap: 8px; color: var(--ink-faint); font: 700 13px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+        .tmx-step + .tmx-step::before { content: ''; width: 26px; height: 2px; margin: 0 10px; background: var(--line-strong); border-radius: 2px; }
+        .tmx-step.is-done + .tmx-step::before, .tmx-step.is-current::before { background: var(--brand); }
+        .tmx-step-dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line-strong); font: 800 11px var(--font-display); color: var(--ink-faint); transition: all var(--dur-base) var(--ease-snap); }
+        .tmx-step.is-done { color: var(--ink-muted); }
+        .tmx-step.is-done .tmx-step-dot { background: color-mix(in srgb, var(--brand) 18%, transparent); border-color: var(--brand); color: var(--brand); }
+        .tmx-step.is-current { color: var(--ink); }
+        .tmx-step.is-current .tmx-step-dot { background: linear-gradient(135deg, var(--brand-deep), var(--brand)); border-color: transparent; color: var(--bg-void); box-shadow: var(--glow-brand); }
+        .tmx-step-info { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--ink-muted); font: 600 14px var(--font-ui); }
+        .tmx-step-action { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); }
+        .tmx-timer-ring { position: relative; width: 42px; height: 42px; display: inline-grid; place-items: center; }
+        .tmx-timer-ring svg { position: absolute; inset: 0; }
+        .tmx-timer-ring b { position: relative; font: 800 13px var(--font-display); }
+
+        .tmx-side-tag { margin-left: auto; padding: 2px 8px; border: 1px solid; border-radius: var(--radius-xs); font: 800 11px var(--font-display); letter-spacing: .1em; }
+        .tmx-team-title { display: flex; align-items: center; gap: 8px; }
+        .tmx-side-panel { transition: box-shadow var(--dur-base) var(--ease-snap), border-color var(--dur-base) var(--ease-snap); }
+        .tmx-side-panel.is-red.is-turn { box-shadow: 0 0 26px color-mix(in srgb, var(--utility-orange) 35%, transparent); border-color: var(--utility-orange) !important; }
+        .tmx-side-panel.is-blue.is-turn { box-shadow: 0 0 26px color-mix(in srgb, var(--ct-cyan) 35%, transparent); border-color: var(--ct-cyan) !important; }
+
+        .tmx-lobby-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: var(--radius-md); color: var(--ink-muted); font: 600 14px var(--font-ui); }
+        .tmx-leave-btn { padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--negative) 45%, transparent); background: color-mix(in srgb, var(--negative) 10%, transparent); color: var(--negative); font: 700 12px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: background var(--dur-fast), transform var(--dur-fast); }
+        .tmx-leave-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--negative) 20%, transparent); transform: translateY(-1px); }
+        .tmx-leave-btn:disabled { opacity: .5; cursor: not-allowed; }
+        .tmx-lobby-cell { position: relative; display: flex; }
+        .tmx-lobby-cell > .tmx-lobby-card { flex: 1; }
+        .tmx-lobby-cell > .tmx-leave-btn { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 3px 8px; font-size: 11px; }
+        .tmx-lobby-cell.is-me > .tmx-lobby-card { border-color: var(--brand); box-shadow: 0 0 14px color-mix(in srgb, var(--brand) 22%, transparent); }
+        .tmx-lobby-you { font: 800 11px var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--brand); }
+        .tmx-lobby-empty { padding: 28px 12px; text-align: center; color: var(--ink-faint); font: 600 14px var(--font-ui); border: 1px dashed var(--line); border-radius: var(--radius-md); }
+        .tmx-lobby-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+        .tmx-lobby-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px 12px; background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); cursor: default; transition: transform var(--dur-fast) ease-out, border-color var(--dur-fast), box-shadow var(--dur-fast); }
+        .tmx-lobby-card:disabled { opacity: 1; }
+        .tmx-lobby-card.is-pickable { cursor: pointer; }
+        .tmx-lobby-card.is-pickable:hover { transform: translateY(-2px); border-color: var(--pick-color); box-shadow: 0 0 18px color-mix(in srgb, var(--pick-color) 30%, transparent); }
+        .tmx-lobby-card.is-picked { animation: tmxPickOut var(--dur-slow) var(--ease-snap) forwards; }
+        .tmx-lobby-name { max-width: 100%; font: 800 15px var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tmx-lobby-level { padding: 1px 6px; border: 1px solid; border-radius: var(--radius-xs); font: 800 11px var(--font-display); }
+        .tmx-lobby-stats { display: flex; gap: 10px; font: 600 12px var(--font-ui); color: var(--ink-muted); }
+        .tmx-lobby-stats b { font-family: var(--font-mono); color: var(--ink); }
+        .tmx-lobby-pick { margin-top: 2px; font: 800 11px var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--pick-color); }
+        @keyframes tmxPickOut { to { opacity: 0; transform: scale(.85) translateY(-8px); } }
+
+        .tmx-pick-arrive { animation: tmxArrive var(--dur-slow) var(--ease-snap) both; border-radius: var(--radius-md); }
+        .tmx-pick-arrive.is-A { --from: 60px; --flash: var(--utility-orange); }
+        .tmx-pick-arrive.is-B { --from: -60px; --flash: var(--ct-cyan); }
+        @keyframes tmxArrive {
+          0% { opacity: 0; transform: translateX(var(--from)) scale(.92); }
+          60% { opacity: 1; transform: none; box-shadow: 0 0 0 2px var(--flash), 0 0 22px var(--flash); }
+          100% { box-shadow: none; }
+        }
+
+        .tmx-balance { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg-panel); }
+        .tmx-balance-head, .tmx-balance-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .tmx-balance-foot { margin-top: 6px; font: 700 12px var(--font-mono); }
+        .tmx-balance-track { position: relative; display: flex; gap: 2px; height: 6px; margin-top: 8px; border-radius: var(--radius-full); overflow: hidden; }
+        .tmx-balance-track span { transition: width var(--dur-slow) var(--ease-snap); }
+        .tmx-balance-track i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); transform: translateX(-1px); opacity: .6; }
+
+        .tmx-vs-overlay { position: fixed; inset: 0; z-index: 120; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 24px; background: color-mix(in srgb, var(--bg-void) 88%, transparent); backdrop-filter: blur(8px); cursor: pointer; animation: fadeIn var(--dur-base) ease-out both; }
+        .tmx-vs-side { display: flex; flex-direction: column; align-items: center; gap: 10px; animation: tmxVsIn 700ms var(--ease-snap) both; }
+        .tmx-vs-side.is-A { --vs-from: -80px; }
+        .tmx-vs-side.is-B { --vs-from: 80px; }
+        .tmx-vs-avatar { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; border: 3px solid var(--team); box-shadow: 0 0 40px color-mix(in srgb, var(--team) 45%, transparent); display: grid; place-items: center; font: 900 36px var(--font-display); background: var(--bg-raised); color: var(--team); }
+        .tmx-vs-tag { font: 900 13px var(--font-display); letter-spacing: .2em; color: var(--team); }
+        .tmx-vs-name { font: 900 clamp(18px, 2.6vw, 28px) var(--font-display); text-transform: uppercase; text-align: center; color: var(--ink); }
+        .tmx-vs-mark { font: 900 clamp(48px, 8vw, 96px) var(--font-display); color: var(--brand); text-shadow: var(--glow-brand); animation: maStamp var(--dur-slow) var(--ease-snap) 200ms both; }
+        .tmx-vs-hint { grid-column: 1 / -1; text-align: center; color: var(--ink-faint); font: 600 13px var(--font-ui); }
+        @keyframes tmxVsIn { from { opacity: 0; transform: translateX(var(--vs-from)); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) {
+          .tmx-pick-arrive, .tmx-lobby-card.is-picked, .tmx-vs-side, .tmx-vs-mark { animation: fadeIn var(--dur-base) both !important; }
+        }
       `}</style>
 
-      <div
-        style={{
-          borderRadius: 18,
-          border: '1px solid rgba(94,183,255,0.22)',
-          background:
-            'linear-gradient(135deg,rgba(94,183,255,0.08) 0%, rgba(255,107,130,0.08) 55%, rgba(192,132,252,0.08) 100%)',
-          padding: '40px 28px',
-          minHeight: 150,
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.03) 1px,transparent 1px)',
-            backgroundSize: '34px 34px',
-            pointerEvents: 'none',
-          }}
-        />
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            position: 'relative',
-          }}
-        >
-          <div>
-            <div
-              style={{
-                fontSize: 11,
-                letterSpacing: 2.5,
-                color: 'rgba(255,255,255,0.55)',
-                fontFamily: "'Rajdhani',sans-serif",
-                fontWeight: 700,
-                marginBottom: 6,
-              }}
+      {/* Faixa compacta: título + ações (o espaço vai para o draft) */}
+      <div className='tmx-strip ma-panel'>
+        <div aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'inherit', zIndex: -1 }}>
+          <div className='ma-hero__grid' />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, minWidth: 0, flexWrap: 'wrap' }}>
+          <h1 className='ma-title' style={{ fontSize: 22, margin: 0 }}>
+            PICK <span className='kw'>MIX</span>
+          </h1>
+          <span className='ma-eyebrow ma-eyebrow--plain' style={{ whiteSpace: 'nowrap' }}>5×5 · só jogadores online</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {isAdmin && (
+            <button
+              type='button'
+              className='ma-btn ma-btn--sm'
+              disabled={!canCreateSession || loading || !!busy}
+              onClick={() => runAction('new-session', () => api.mixSessaoNova(), 'Nova sessão criada. Estado da sessão resetado.')}
             >
-              SISTEMA DE PICKS PARA TIME · 5x5
-            </div>
-            <h1
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: '50%',
-                transform: 'translate(-50%, -50%)',
-                textAlign: 'center',
-                pointerEvents: 'none',
-                margin: 0,
-                color: '#fff',
-                fontFamily: "'Orbitron',monospace",
-                fontWeight: 900,
-                letterSpacing: 2,
-                fontSize: 'clamp(36px,4.5vw,58px)',
-              }}
-            >
-              PICK <span style={{ color: '#c084fc' }}>MIX</span>
-            </h1>
-            <div
-              style={{
-                color: 'rgba(255,255,255,0.72)',
-                fontSize: 14,
-                marginTop: 5,
-                fontFamily: "'Rajdhani',sans-serif",
-                fontWeight: 700,
-                letterSpacing: 0.4,
-              }}
-            >
-              Somente online podem participar
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {isAdmin && (
-              <Btn
-                color='#c084fc'
-                variant='outline'
-                size='lg'
-                className='tmx-action-btn'
-                disabled={!canCreateSession || loading || !!busy}
-                onClick={() =>
-                  runAction(
-                    'new-session',
-                    () => api.mixSessaoNova(),
-                    'Nova sessão criada. Estado da sessão resetado.'
-                  )
-                }
-              >
-                {busy === 'new-session' ? 'RESETANDO...' : 'Nova sessão'}
-              </Btn>
-            )}
-            {isAdmin && (
-              <Btn
-                color='#4ade80'
-                variant='outline'
-                size='lg'
-                className='tmx-action-btn'
-                disabled={loading || !!busy}
-                onClick={() =>
-                  runAction(
-                    'mock-flow',
-                    () => api.mixMockFluxoCompleto(),
-                    'Mock aplicado: capitães, 8 jogadores, dados, picks e dados do mapa. Veto liberado!'
-                  )
-                }
-              >
-                {busy === 'mock-flow' ? 'SIMULANDO...' : '⚡ Mock: fluxo completo'}
-              </Btn>
-            )}
-            <Btn
-              color='#f5c842'
-              variant='outline'
-              size='lg'
-              className='tmx-action-btn'
-              disabled={!canLeave || !!busy}
-              onClick={() => runAction('leave', () => api.mixSair(), 'Você saiu da sessão.')}
-            >
-              {busy === 'leave' ? 'SAINDO...' : 'Sair da sessão'}
-            </Btn>
-          </div>
+              {busy === 'new-session' ? 'Resetando...' : 'Nova sessão'}
+            </button>
+          )}
         </div>
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))',
-          gap: 8,
-        }}
-      >
-        <Card title='Fase' style={{ padding: '6px 14px' }}>
-          <div
-            style={{
-              fontSize: 18,
-              color: '#fff',
-              fontFamily: "'Rajdhani',sans-serif",
-              fontWeight: 800,
-              lineHeight: 1.2,
-              padding: '0 2px',
-            }}
-          >
-            {phaseLabel}
-          </div>
-          <div
-            style={{
-              color: 'rgba(255,255,255,0.82)',
-              fontFamily: "'Rajdhani',sans-serif",
-              fontSize: 13,
-              lineHeight: 1.3,
-              marginTop: 3,
-              padding: '0 2px',
-            }}
-          >
-            {phaseDescription}
-          </div>
-        </Card>
-        <Card title='Iniciar' style={{ padding: '6px 14px' }}>
-          {isMapFlow ? (
-            <div
-              style={{
-                color: '#22d3ee',
-                fontFamily: "'Orbitron',monospace",
-                fontSize: 18,
-                padding: '2px 2px',
-              }}
-            >
-              {mapStage === 'countdown'
-                ? `${snapshot?.mapDraft?.countdownSeconds ?? 0}s`
-                : mapStage === 'veto'
-                ? `${snapshot?.mapDraft?.maps.filter((m) => m.banido).length ?? 0}/${snapshot?.mapDraft?.maps.length ?? 0}`
-                : mapStage === 'dice'
-                ? 'DADOS'
-                : 'OK'}
-            </div>
-          ) : (
-            <>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  padding: '2px 4px 2px 2px',
-                }}
+      {/* Barra de etapas no lugar dos cards Fase / Iniciar / Vez / Timer */}
+      <StepBar current={stepIndex}>
+        <span className='tmx-step-desc'>{phaseDescription}</span>
+        {!isMapFlow && (snapshot?.fase === 'aguardando_inicio' || snapshot?.fase === 'countdown') && (
+          <span className='tmx-step-action'>
+            <span className='ma-mono' style={{ color: 'var(--ink-muted)' }}>Prontos {readyLabel}</span>
+            {snapshot?.fase === 'countdown' && (
+              <span className='ma-mono' style={{ color: 'var(--gold)' }}>começa em {snapshot.start.countdownSeconds}s</span>
+            )}
+            {canStart && (
+              <button
+                type='button'
+                className='ma-btn ma-btn--primary ma-btn--sm'
+                disabled={!!busy}
+                onClick={() => runAction('start', () => api.mixIniciar(snapshot?.id), 'Start confirmado.')}
               >
-                <div style={{ fontFamily: "'Orbitron',monospace", fontSize: 18, color: '#22d3ee' }}>
-                  {readyLabel}
-                </div>
-                <Btn
-                  color='#c084fc'
-                  size='lg'
-                  className='tmx-action-btn'
-                  disabled={!canStart || !!busy}
-                  onClick={() =>
-                    runAction('start', () => api.mixIniciar(snapshot?.id), 'Start confirmado.')
-                  }
-                >
-                  {busy === 'start' ? 'PENDENTE...' : 'Iniciar'}
-                </Btn>
-              </div>
-              {snapshot?.fase === 'countdown' && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    color: '#f5c842',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    fontFamily: "'Rajdhani',sans-serif",
-                  }}
-                >
-                  Começa em {snapshot.start.countdownSeconds}s
-                </div>
-              )}
-            </>
+                {busy === 'start' ? 'Pendente...' : 'Iniciar'}
+              </button>
+            )}
+          </span>
+        )}
+        {isMapFlow && mapStage === 'countdown' && (
+          <span className='ma-mono' style={{ color: 'var(--gold)' }}>vetos em {snapshot?.mapDraft?.countdownSeconds ?? 0}s</span>
+        )}
+        {turnTeam && (
+          <span className='tmx-step-action'>
+            <span style={{ fontWeight: 700 }}>
+              {isMapFlow ? 'Veto' : 'Pick'} de <b style={{ color: TEAM_META[turnTeam].color }}>{teamDisplayName(turnTeam)}</b>
+            </span>
+            <TimerRing seconds={turnSeconds} total={turnTotal} color={TEAM_META[turnTeam].color} />
+          </span>
+        )}
+      </StepBar>
+
+      {inSession && (
+        <div className='tmx-emote-bar ma-panel' aria-label='Reações'>
+          <span className='ma-eyebrow' style={{ marginRight: 4 }}>Reações</span>
+          {myEmotes.length === 0 ? (
+            <span style={{ color: 'var(--ink-muted)', fontSize: 13, fontWeight: 600 }}>
+              Compre emotes no Shop (aba Pick Mix) para reagir no draft.
+            </span>
+          ) : (
+            myEmotes.map((e) => (
+              <button
+                key={e.id}
+                type='button'
+                className='tmx-emote-btn'
+                title={`${e.name} — aparece sobre seu avatar por 3s`}
+                aria-label={`Enviar ${e.name}`}
+                disabled={emoteCooldown}
+                onClick={() => sendEmote(e.id)}
+              >
+                <img src={shopAssetUrl(e.art)} alt='' />
+              </button>
+            ))
           )}
-        </Card>
-        <Card title='Vez Atual' style={{ padding: '6px 14px' }}>
-          <div style={{ color: '#fff', fontFamily: "'Orbitron',monospace", fontSize: 16, padding: '2px 2px' }}>
-            {isMapFlow
-              ? mapStage === 'dice'
-                ? snapshot?.mapDraft?.dice.turn
-                  ? `Dado: ${captainNameFromKey(snapshot.mapDraft.dice.turn)}`
-                  : 'Aguardando'
-                : mapStage === 'veto'
-                ? snapshot?.mapDraft?.veto.turn
-                  ? `Veto: ${teamDisplayFromKey(snapshot.mapDraft.veto.turn)}`
-                  : 'Aguardando'
-                : mapStage === 'done'
-                ? mapLabel(snapshot?.mapDraft?.selectedMap)
-                : 'Pré-veto'
-              : snapshot?.fase === 'dice'
-              ? snapshot.dice.turn
-                ? `Dado: ${captainNameFromKey(snapshot.dice.turn)}`
-                : 'Aguardando'
-              : snapshot?.fase === 'draft'
-              ? snapshot.draft.pickTurn
-                ? `Pick: ${teamDisplayFromKey(snapshot.draft.pickTurn)}`
-                : 'Aguardando'
-              : '—'}
-          </div>
-        </Card>
-        <Card title='Timer de Pick' style={{ padding: '6px 14px' }}>
-          <div style={{ fontFamily: "'Orbitron',monospace", fontSize: 18, color: '#f87171', padding: '2px 2px' }}>
-            {isMapFlow
-              ? mapStage === 'veto'
-                ? `${snapshot?.mapDraft?.vetoSecondsLeft ?? 0}s`
-                : mapStage === 'countdown'
-                ? `${snapshot?.mapDraft?.countdownSeconds ?? 0}s`
-                : '—'
-              : snapshot?.fase === 'draft'
-              ? `${snapshot.draft.pickSecondsLeft}s`
-              : '—'}
-          </div>
-        </Card>
-      </div>
+        </div>
+      )}
 
       {loading ? (
         <div
           style={{
             textAlign: 'center',
-            color: 'rgba(255,255,255,0.36)',
+            color: 'var(--ink-muted)',
             fontFamily: "'Rajdhani',sans-serif",
             padding: 36,
           }}
@@ -2650,34 +2816,25 @@ export default function TirarTimePage() {
       ) : (
         <div className='tmx-grid'>
           <Card
-            className='tmx-side-panel is-red'
+            className={`tmx-side-panel is-red ${turnTeam === 'A' ? 'is-turn' : ''}`}
             style={{
               border: `1px solid ${TEAM_META.A.border}`,
               padding: '14px 14px 16px',
             }}
           >
             <div className='tmx-team-column'>
-              <TeamHeader team='A' captainName={snapshot?.teams.A.captain?.nome} />
+              <TeamHeader team='A' captainName={snapshot?.teams.A.captain?.nome} vsArt={equippedOf(snapshot?.teams.A.captain?.jogador_id).vs?.art} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
                 {snapshot?.teams.A.captain ? (
                   <PlayerChip
                     player={snapshot.teams.A.captain}
                     team='A'
                     captain
+                    eq={equippedOf(snapshot.teams.A.captain.jogador_id)}
+                    emoteArt={emoteOf(snapshot.teams.A.captain.jogador_id)}
                     action={
                       canShowCaptainLeave('A') ? (
-                        <Btn
-                          color='#f59e0b'
-                          variant='outline'
-                          size='lg'
-                          className={CAPTAIN_SLOT_BTN_CLASS}
-                          disabled={!!busy}
-                          onClick={() =>
-                            runAction('leave-cap-A', () => api.mixSair(), 'Você saiu da sessão.')
-                          }
-                        >
-                          {busy === 'leave-cap-A' ? 'SAINDO...' : 'Sair'}
-                        </Btn>
+                        <LeaveButton busy={busy === 'leave'} onClick={() => runAction('leave', () => api.mixSair(), 'Você saiu da sessão.')} />
                       ) : null
                     }
                   />
@@ -2710,7 +2867,13 @@ export default function TirarTimePage() {
                 {Array.from({ length: 4 }, (_, idx) => snapshot?.teams.A.picks[idx] || null).map(
                   (p, idx) =>
                     p ? (
-                      <PlayerChip key={`A-${p.jogador_id}`} player={p} team='A' compact />
+                      <div
+                        key={`A-${p.jogador_id}`}
+                        className={pickAnimId === p.jogador_id ? `tmx-pick-arrive is-A ${normalizeTirarTimeEquipment(equippedOf(p.jogador_id)).pick ? 'cos-pick-card' : ''}` : undefined}
+                        style={pickAnimId === p.jogador_id && normalizeTirarTimeEquipment(equippedOf(p.jogador_id)).pick ? { ['--pick-art' as string]: `url("${shopAssetUrl(normalizeTirarTimeEquipment(equippedOf(p.jogador_id)).pick!.art)}")` } : undefined}
+                      >
+                        <PlayerChip player={p} team='A' compact eq={equippedOf(p.jogador_id)} emoteArt={emoteOf(p.jogador_id)} />
+                      </div>
                     ) : (
                       <EmptySlot key={`A-empty-${idx}`} team='A' label={`Jogador ${idx + 2}`} />
                     )
@@ -2722,7 +2885,7 @@ export default function TirarTimePage() {
                 maxAdr={aggregateScale.maxAdr}
                 maxKda={aggregateScale.maxKda}
               />
-              <TeamTopMapsCard team='A' maps={topMapsByTeam.A} />
+              {teamAggregate.A.playersCount > 0 && <TeamTopMapsCard team='A' maps={topMapsByTeam.A} />}
             </div>
           </Card>
 
@@ -2730,7 +2893,7 @@ export default function TirarTimePage() {
             className='tmx-center-panel'
             title={isMapFlow ? 'Vetos dos mapas' : 'Seleção de jogadores'}
             badge={phaseBadge}
-            badgeColor='#c084fc'
+            badgeColor='var(--brand)'
             style={{ minHeight: isMapFlow ? 0 : 470, padding: '14px 16px 18px' }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -2739,7 +2902,7 @@ export default function TirarTimePage() {
                   <div style={{ textAlign: 'center', padding: '2px 8px 4px' }}>
                     <div
                       style={{
-                        color: 'rgba(255,255,255,0.68)',
+                        color: 'var(--ink-muted)',
                         fontFamily: "'Rajdhani',sans-serif",
                         letterSpacing: 1.4,
                         fontSize: 12,
@@ -2750,7 +2913,7 @@ export default function TirarTimePage() {
                     </div>
                     <div
                       style={{
-                        color: 'rgba(255,255,255,0.44)',
+                        color: 'var(--ink-muted)',
                         fontFamily: "'Rajdhani',sans-serif",
                         fontSize: 12,
                         marginTop: 2,
@@ -2763,7 +2926,7 @@ export default function TirarTimePage() {
                   <div
                     className='tmx-box-spaced tmx-dice-area-shell'
                     style={{
-                      borderRadius: 12,
+                      borderRadius: 'var(--radius-md)',
                       border: 'none',
                       background: 'transparent',
                       padding: 0,
@@ -2787,7 +2950,7 @@ export default function TirarTimePage() {
                             key={`map-dice-${team}`}
                             className='tmx-map-dice-card tmx-dice-captain-card'
                             style={{
-                              borderRadius: 10,
+                              borderRadius: 'var(--radius-md)',
                               border: `1px solid ${TEAM_META[team].border}`,
                               background: TEAM_META[team].soft,
                               padding: 12,
@@ -2818,7 +2981,7 @@ export default function TirarTimePage() {
                               </div>
                               <div
                                 style={{
-                                  color: 'rgba(255,255,255,0.45)',
+                                  color: 'var(--ink-muted)',
                                   fontSize: 11,
                                   fontFamily: "'Rajdhani',sans-serif",
                                   maxWidth: '45%',
@@ -2874,7 +3037,7 @@ export default function TirarTimePage() {
                               <div
                                 style={{
                                   marginTop: 7,
-                                  color: '#f5c842',
+                                  color: 'var(--gold)',
                                   fontSize: 11,
                                   fontFamily: "'Rajdhani',sans-serif",
                                   fontWeight: 700,
@@ -2896,7 +3059,7 @@ export default function TirarTimePage() {
                       justifyContent: 'space-between',
                       gap: 8,
                       flexWrap: 'wrap',
-                      color: 'rgba(255,255,255,0.56)',
+                      color: 'var(--ink-muted)',
                       fontSize: 13,
                       fontFamily: "'Rajdhani',sans-serif",
                       padding: '6px 4px 2px 4px',
@@ -2906,12 +3069,12 @@ export default function TirarTimePage() {
                       {orderedMapCards.filter((m) => !m.banido).length} mapas restantes
                     </span>
                     {mapStage === 'countdown' && (
-                      <span style={{ color: '#f5c842' }}>
+                      <span style={{ color: 'var(--gold)' }}>
                         Vetos iniciam em <b>{snapshot?.mapDraft?.countdownSeconds ?? 0}s</b>
                       </span>
                     )}
                     {mapStage === 'veto' && snapshot?.mapDraft?.veto.turn && (
-                      <span style={{ color: '#fff' }}>
+                      <span style={{ color: 'var(--ink)' }}>
                         Vez de{' '}
                         <b style={{ color: TEAM_META[snapshot.mapDraft.veto.turn].color }}>
                           {teamDisplayName(snapshot.mapDraft.veto.turn)}
@@ -3014,9 +3177,9 @@ export default function TirarTimePage() {
                   {mapStage === 'done' && snapshot?.mapDraft?.selectedMap && (
                     <div
                       style={{
-                        borderRadius: 12,
-                        border: '1px solid rgba(192,132,252,.5)',
-                        background: 'linear-gradient(135deg, rgba(192,132,252,.16), rgba(94,183,255,.12))',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid color-mix(in srgb, var(--brand) 50%, transparent)',
+                        background: 'linear-gradient(135deg, color-mix(in srgb, var(--brand) 16%, transparent), color-mix(in srgb, var(--ct-cyan) 12%, transparent))',
                         color: '#f5e9ff',
                         fontFamily: "'Rajdhani',sans-serif",
                         fontWeight: 700,
@@ -3031,35 +3194,12 @@ export default function TirarTimePage() {
                 </>
               ) : (
                 <>
-                  <div style={{ textAlign: 'center', padding: '2px 8px 4px' }}>
-                    <div
-                      style={{
-                        color: 'rgba(255,255,255,0.9)',
-                        fontFamily: "'Rajdhani',sans-serif",
-                        letterSpacing: 1.5,
-                        fontSize: 14,
-                        fontWeight: 800,
-                      }}
-                    >
-                      {pickPhaseTitle}
-                    </div>
-                    <div
-                      style={{
-                        color: 'rgba(255,255,255,0.76)',
-                        fontFamily: "'Rajdhani',sans-serif",
-                        fontSize: 14,
-                        marginTop: 3,
-                        fontWeight: 600,
-                      }}
-                    >
-                      {pickPhaseDescription}
-                    </div>
-                  </div>
 
+                  {snapshot?.fase === 'dice' && (
                   <div
                     className='tmx-box-spaced tmx-dice-area-shell'
                     style={{
-                      borderRadius: 12,
+                      borderRadius: 'var(--radius-md)',
                       border: 'none',
                       background: 'transparent',
                       padding: 0,
@@ -3083,7 +3223,7 @@ export default function TirarTimePage() {
                             key={`dice-${team}`}
                             className='tmx-dice-captain-card'
                             style={{
-                              borderRadius: 10,
+                              borderRadius: 'var(--radius-md)',
                               border: `1px solid ${TEAM_META[team].border}`,
                               background: TEAM_META[team].soft,
                               padding: 12,
@@ -3114,7 +3254,7 @@ export default function TirarTimePage() {
                               </div>
                               <div
                                 style={{
-                                  color: 'rgba(255,255,255,0.45)',
+                                  color: 'var(--ink-muted)',
                                   fontSize: 11,
                                   fontFamily: "'Rajdhani',sans-serif",
                                   maxWidth: '45%',
@@ -3170,7 +3310,7 @@ export default function TirarTimePage() {
                               <div
                                 style={{
                                   marginTop: 7,
-                                  color: '#f5c842',
+                                  color: 'var(--gold)',
                                   fontSize: 11,
                                   fontFamily: "'Rajdhani',sans-serif",
                                   fontWeight: 700,
@@ -3184,6 +3324,14 @@ export default function TirarTimePage() {
                       })}
                     </div>
                   </div>
+                  )}
+
+                  <BalanceMeter
+                    a={{ players: [snapshot?.teams.A.captain, ...(snapshot?.teams.A.picks || [])].filter(Boolean) as MixPlayer[] }}
+                    b={{ players: [snapshot?.teams.B.captain, ...(snapshot?.teams.B.picks || [])].filter(Boolean) as MixPlayer[] }}
+                    nameA={teamDisplayName('A')}
+                    nameB={teamDisplayName('B')}
+                  />
 
                   <div
                     style={{
@@ -3192,15 +3340,15 @@ export default function TirarTimePage() {
                       justifyContent: 'space-between',
                       gap: 8,
                       flexWrap: 'wrap',
-                      color: 'rgba(255,255,255,0.48)',
+                      color: 'var(--ink-muted)',
                       fontSize: 13,
                       fontFamily: "'Rajdhani',sans-serif",
                       padding: '6px 4px 2px 4px',
                     }}
                   >
-                    <span>{poolCount} jogadores no centro</span>
+                    <span><b className='ma-mono' style={{ color: 'var(--ink)' }}>{poolCount}/8</b> no lobby</span>
                     {snapshot?.fase === 'draft' && snapshot.draft.pickTurn && (
-                      <span style={{ color: '#fff' }}>
+                      <span style={{ color: 'var(--ink)' }}>
                         Vez de{' '}
                         <b style={{ color: TEAM_META[snapshot.draft.pickTurn].color }}>
                           {teamDisplayName(snapshot.draft.pickTurn)}
@@ -3210,162 +3358,99 @@ export default function TirarTimePage() {
                     )}
                   </div>
 
-                  <div className='tmx-slot-grid'>
-                    {poolSlots.map(({ slot, player }) => {
+                  {canEnterPlayer && !meInPool && firstFreeSlot !== null && (
+                    <div className='tmx-lobby-cta'>
+                      <span>{poolCount === 0 ? 'Ninguém no lobby ainda.' : `${8 - poolCount} vaga(s) restante(s).`}</span>
+                      <button
+                        type='button'
+                        className='ma-btn ma-btn--primary'
+                        disabled={!!busy}
+                        onClick={() => runAction(`join-player-${firstFreeSlot}`, () => api.mixEntrar('jogador', firstFreeSlot))}
+                      >
+                        {busy === `join-player-${firstFreeSlot}` ? 'Entrando...' : 'Entrar no lobby'}
+                      </button>
+                    </div>
+                  )}
+
+                  {poolCount === 0 && !(canEnterPlayer && !meInPool) && snapshot?.fase !== 'finalizado' && (
+                    <div className='tmx-lobby-empty'>Aguardando jogadores entrarem no lobby.</div>
+                  )}
+
+                  {poolCount > 0 && (
+                  <div className='tmx-lobby-grid ma-stagger'>
+                    {poolSlots.filter(({ player }) => !!player).map(({ slot, player: p }) => {
+                      const player = p as MixPlayer
                       const level = normalizeLevel((player as any)?.level)
                       const levelColor = levelAccentColor(level)
-                      const isPicking = !!player && busy === `pick-${player.jogador_id}`
-                      const pickLocked = !player || !canPick || isPicking
-                      const isAnim = !!player && pickAnimId === player.jogador_id
-                      const canJoinThisSlot = canEnterPlayer && !player
-
+                      const isPicking = busy === `pick-${player.jogador_id}`
+                      const pickLocked = !canPick || isPicking
+                      const isAnim = pickAnimId === player.jogador_id
+                      const isMe = !!snapshot?.me.jogador_id && Number(snapshot.me.jogador_id) === Number(player.jogador_id)
+                      const playerEq = equippedOf(player.jogador_id)
+                      const displayEq = normalizeTirarTimeEquipment(playerEq)
+                      const equippedTitle = tirarTimeTitle(displayEq)
                       return (
-                        <div
-                          key={`pool-slot-${slot}`}
-                          className={`tmx-slot-card ${player ? '' : 'tmx-slot-empty'} ${
-                            isAnim ? 'is-picked' : ''
+                        <div key={`pool-${slot}-${player.jogador_id}`} className={`tmx-lobby-cell ${isMe ? 'is-me' : ''}`}>
+                        {isMe && snapshot?.me.role === 'jogador' && (
+                          <LeaveButton busy={busy === 'leave'} onClick={() => runAction('leave', () => api.mixSair(), 'Você saiu da sessão.')} />
+                        )}
+                        <button
+                          type='button'
+                          disabled={pickLocked}
+                          className={`tmx-lobby-card ${canPick ? 'is-pickable' : ''} ${isAnim ? 'is-picked' : ''} ${
+                            playerEq.entry ? `cos-entry-${playerEq.entry.effect}` : ''
                           }`}
-                        >
-                          <div className='tmx-slot-head'>
-                            <span className='tmx-slot-status'>{player ? 'OCUPADO' : 'LIVRE'}</span>
-                          </div>
-
-                          {player ? (
-                            <button
-                              disabled={pickLocked}
-                              className={`tmx-pool-card ${pickLocked ? 'is-locked' : ''} ${
-                                isAnim ? 'is-picked' : ''
-                              }`}
-                              style={{ minHeight: 0, height: '100%', padding: '10px 8px' }}
-                              onClick={() =>
-                                runAction(
-                                  `pick-${player.jogador_id}`,
-                                  () => api.mixPick(player.jogador_id, snapshot?.id),
-                                  `${player.nome} foi selecionado.`
-                                )
-                              }
-                            >
-                              {avatarSrc(player) ? (
-                                <img
-                                  src={avatarSrc(player)}
-                                  alt={player.nome}
-                                  className='tmx-avatar'
-                                  style={{ width: 56, height: 56 }}
-                                  onError={(e) => {
-                                    ;(e.target as HTMLImageElement).style.display = 'none'
-                                  }}
-                                />
-                              ) : (
-                                <div
-                                  className='tmx-avatar'
-                                  style={{
-                                    width: 56,
-                                    height: 56,
-                                    background: 'linear-gradient(135deg,#818cf8,#c084fc)',
-                                  }}
-                                >
-                                  {initials(player.nome)}
-                                </div>
-                              )}
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: 6,
-                                  maxWidth: '100%',
-                                  minWidth: 0,
-                                }}
-                              >
-                                <span
-                                  style={{
-                                    fontSize: 14,
-                                    fontWeight: 800,
-                                    fontFamily: "'Rajdhani',sans-serif",
-                                    color: '#fff',
-                                    maxWidth: '100%',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  {player.nome}
-                                </span>
-                                <span
-                                  style={{
-                                    color: levelColor,
-                                    border: `1px solid ${levelColor}88`,
-                                    background: `${levelColor}1a`,
-                                    boxShadow: `0 0 10px ${levelColor}22 inset`,
-                                    borderRadius: 6,
-                                    fontSize: 10,
-                                    fontWeight: 800,
-                                    fontFamily: "'Orbitron',monospace",
-                                    letterSpacing: 0.5,
-                                    padding: '1px 6px',
-                                    flexShrink: 0,
-                                    lineHeight: 1.25,
-                                  }}
-                                >
-                                  LV {level}
-                                </span>
-                              </div>
-                              <div
-                                style={{
-                                  fontSize: 11,
-                                  color: '#fff',
-                                  fontFamily: "'Rajdhani',sans-serif",
-                                  letterSpacing: 0.4,
-                                  fontWeight: 700,
-                                }}
-                              >
-                                K/D/A {formatKda(player.kda_player)} · ADR {toNumber(player.adr).toFixed(1)}
-                              </div>
-                            </button>
-                          ) : (
-                            <>
-                              <div
-                                className='tmx-avatar'
-                                style={{
-                                  width: 56,
-                                  height: 56,
-                                  margin: '2px auto 0',
-                                  borderStyle: 'dashed',
-                                  borderColor: 'rgba(255,255,255,0.28)',
-                                  background: 'transparent',
-                                  color: 'rgba(255,255,255,0.4)',
-                                }}
-                              >
-                                +
-                              </div>
-                              <div className='tmx-slot-meta'>Aguardando jogador neste slot.</div>
-                              <button
-                                type='button'
-                                className='tmx-slot-join-btn'
-                                disabled={!canJoinThisSlot || !!busy}
-                                onClick={() =>
-                                  runAction(
-                                    `join-player-${slot}`,
-                                    () => api.mixEntrar('jogador', slot),
-                                  )
+                          style={{
+                            ['--pick-color' as string]: snapshot?.draft.pickTurn ? TEAM_META[snapshot.draft.pickTurn as Team].color : 'var(--brand)',
+                            ...(displayEq.pick
+                              ? {
+                                  background: `linear-gradient(0deg, color-mix(in srgb, var(--bg-void) 88%, transparent) 0%, color-mix(in srgb, var(--bg-void) 45%, transparent) 60%, color-mix(in srgb, var(--bg-void) 15%, transparent) 100%), url("${shopAssetUrl(displayEq.pick.art)}") center/cover`,
+                                  borderColor: 'color-mix(in srgb, var(--gold) 55%, transparent)',
                                 }
-                              >
-                                {busy === `join-player-${slot}` ? 'ENTRANDO...' : 'Entrar como jogador'}
-                              </button>
-                            </>
+                              : {}),
+                          }}
+                          onClick={() =>
+                            runAction(`pick-${player.jogador_id}`, () => api.mixPick(player.jogador_id, snapshot?.id), `${player.nome} foi selecionado.`)
+                          }
+                        >
+                          <FramedAvatar eq={displayEq} size={64} emoteArt={emoteOf(player.jogador_id)}>
+                          {avatarSrc(player) ? (
+                            <img
+                              src={avatarSrc(player)}
+                              alt=''
+                              className='tmx-avatar'
+                              style={{ width: 52, height: 52 }}
+                              onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
+                            />
+                          ) : (
+                            <div className='tmx-avatar' style={{ width: 52, height: 52, background: 'linear-gradient(135deg,var(--brand-deep),var(--brand))' }}>
+                              {initials(player.nome)}
+                            </div>
                           )}
+                          </FramedAvatar>
+                          <span className='tmx-lobby-name'><Nick eq={displayEq}>{player.nome}</Nick></span>
+                          {equippedTitle && <span className='cos-title' style={{ maxWidth: '90%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{equippedTitle}</span>}
+                          <span className='tmx-lobby-level' style={{ color: levelColor, borderColor: `color-mix(in srgb, ${levelColor} 50%, transparent)` }}>LV {level}</span>
+                          <span className='tmx-lobby-stats'>
+                            <span>ADR <b>{toNumber(player.adr).toFixed(1)}</b></span>
+                            <span>K/D/A <b>{formatKda(player.kda_player)}</b></span>
+                          </span>
+                          {isMe && <span className='tmx-lobby-you'>Você</span>}
+                          {canPick && <span className='tmx-lobby-pick'>{isPicking ? 'Escolhendo...' : 'Escolher'}</span>}
+                        </button>
                         </div>
                       )
                     })}
                   </div>
+                  )}
 
                   {snapshot?.fase === 'finalizado' && (
                     <div
                       style={{
-                        borderRadius: 12,
-                        border: '1px solid rgba(74,222,128,0.35)',
-                        background: 'rgba(74,222,128,0.09)',
-                        color: '#4ade80',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid color-mix(in srgb, var(--positive) 35%, transparent)',
+                        background: 'color-mix(in srgb, var(--positive) 9%, transparent)',
+                        color: 'var(--positive)',
                         fontFamily: "'Rajdhani',sans-serif",
                         fontWeight: 700,
                         fontSize: 16,
@@ -3382,34 +3467,25 @@ export default function TirarTimePage() {
           </Card>
 
           <Card
-            className='tmx-side-panel is-blue'
+            className={`tmx-side-panel is-blue ${turnTeam === 'B' ? 'is-turn' : ''}`}
             style={{
               border: `1px solid ${TEAM_META.B.border}`,
               padding: '14px 14px 16px',
             }}
           >
             <div className='tmx-team-column'>
-              <TeamHeader team='B' captainName={snapshot?.teams.B.captain?.nome} />
+              <TeamHeader team='B' captainName={snapshot?.teams.B.captain?.nome} vsArt={equippedOf(snapshot?.teams.B.captain?.jogador_id).vs?.art} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
                 {snapshot?.teams.B.captain ? (
                   <PlayerChip
                     player={snapshot.teams.B.captain}
                     team='B'
                     captain
+                    eq={equippedOf(snapshot.teams.B.captain.jogador_id)}
+                    emoteArt={emoteOf(snapshot.teams.B.captain.jogador_id)}
                     action={
                       canShowCaptainLeave('B') ? (
-                        <Btn
-                          color='#f59e0b'
-                          variant='outline'
-                          size='lg'
-                          className={CAPTAIN_SLOT_BTN_CLASS}
-                          disabled={!!busy}
-                          onClick={() =>
-                            runAction('leave-cap-B', () => api.mixSair(), 'Você saiu da sessão.')
-                          }
-                        >
-                          {busy === 'leave-cap-B' ? 'SAINDO...' : 'Sair'}
-                        </Btn>
+                        <LeaveButton busy={busy === 'leave'} onClick={() => runAction('leave', () => api.mixSair(), 'Você saiu da sessão.')} />
                       ) : null
                     }
                   />
@@ -3442,7 +3518,13 @@ export default function TirarTimePage() {
                 {Array.from({ length: 4 }, (_, idx) => snapshot?.teams.B.picks[idx] || null).map(
                   (p, idx) =>
                     p ? (
-                      <PlayerChip key={`B-${p.jogador_id}`} player={p} team='B' compact />
+                      <div
+                        key={`B-${p.jogador_id}`}
+                        className={pickAnimId === p.jogador_id ? `tmx-pick-arrive is-B ${normalizeTirarTimeEquipment(equippedOf(p.jogador_id)).pick ? 'cos-pick-card' : ''}` : undefined}
+                        style={pickAnimId === p.jogador_id && normalizeTirarTimeEquipment(equippedOf(p.jogador_id)).pick ? { ['--pick-art' as string]: `url("${shopAssetUrl(normalizeTirarTimeEquipment(equippedOf(p.jogador_id)).pick!.art)}")` } : undefined}
+                      >
+                        <PlayerChip player={p} team='B' compact eq={equippedOf(p.jogador_id)} emoteArt={emoteOf(p.jogador_id)} />
+                      </div>
                     ) : (
                       <EmptySlot key={`B-empty-${idx}`} team='B' label={`Jogador ${idx + 2}`} />
                     )
@@ -3454,7 +3536,7 @@ export default function TirarTimePage() {
                 maxAdr={aggregateScale.maxAdr}
                 maxKda={aggregateScale.maxKda}
               />
-              <TeamTopMapsCard team='B' maps={topMapsByTeam.B} />
+              {teamAggregate.B.playersCount > 0 && <TeamTopMapsCard team='B' maps={topMapsByTeam.B} />}
             </div>
           </Card>
         </div>
@@ -3465,7 +3547,7 @@ export default function TirarTimePage() {
         {(snapshot?.online || []).length === 0 ? (
           <div
             style={{
-              color: 'rgba(255,255,255,0.34)',
+              color: 'var(--ink-muted)',
               fontFamily: "'Rajdhani',sans-serif",
               fontSize: 13,
             }}
@@ -3489,7 +3571,7 @@ export default function TirarTimePage() {
                     borderRadius: 0,
                     marginBottom: 4,
                     background: 'transparent',
-                    borderBottom: '1px solid rgba(255,255,255,.05)',
+                    borderBottom: '1px solid var(--line)',
                   }}
                 >
                   {avatar ? (
@@ -3508,7 +3590,7 @@ export default function TirarTimePage() {
                       style={{
                         width: 32,
                         height: 32,
-                        background: 'linear-gradient(135deg,#22d3ee,#818cf8)',
+                        background: 'linear-gradient(135deg,var(--ct-cyan),#818cf8)',
                       }}
                     >
                       {initials(p.nome)}
@@ -3518,7 +3600,7 @@ export default function TirarTimePage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                       <div
                         style={{
-                          color: '#fff',
+                          color: 'var(--ink)',
                           fontFamily: "'Rajdhani',sans-serif",
                           fontWeight: 700,
                           fontSize: 13,
@@ -3533,11 +3615,11 @@ export default function TirarTimePage() {
                       <span
                         style={{
                           color: levelColor,
-                          border: `1px solid ${levelColor}88`,
-                          background: `${levelColor}1a`,
-                          boxShadow: `0 0 10px ${levelColor}22 inset`,
-                          borderRadius: 6,
-                          fontSize: 10,
+                          border: `1px solid color-mix(in srgb, ${levelColor} 53%, transparent)`,
+                          background: `color-mix(in srgb, ${levelColor} 10%, transparent)`,
+                          boxShadow: `0 0 10px color-mix(in srgb, ${levelColor} 13%, transparent) inset`,
+                          borderRadius: 'var(--radius-sm)',
+                          fontSize: 11,
                           fontWeight: 800,
                           fontFamily: "'Orbitron',monospace",
                           letterSpacing: 0.5,
@@ -3551,9 +3633,9 @@ export default function TirarTimePage() {
                     </div>
                     <div
                       style={{
-                        color: 'rgba(255,255,255,.32)',
+                        color: 'var(--ink-muted)',
                         fontFamily: "'Rajdhani',sans-serif",
-                        fontSize: 10,
+                        fontSize: 11,
                         marginTop: 2,
                       }}
                     >
@@ -3565,8 +3647,8 @@ export default function TirarTimePage() {
                       width: 7,
                       height: 7,
                       borderRadius: '50%',
-                      background: '#4ade80',
-                      boxShadow: '0 0 5px #4ade80',
+                      background: 'var(--positive)',
+                      boxShadow: '0 0 5px var(--positive)',
                       flexShrink: 0,
                     }}
                   />
@@ -3576,6 +3658,20 @@ export default function TirarTimePage() {
           </div>
         )}
       </Card>
+
+      {showVersus && snapshot && (
+        <VersusOverlay
+          captainA={snapshot.teams.A.captain}
+          captainB={snapshot.teams.B.captain}
+          nameA={teamDisplayName('A')}
+          nameB={teamDisplayName('B')}
+          onClose={() => setVsSeenFor(snapshot.id)}
+          vsArt={(() => {
+            const v = equippedOf(snapshot.teams.A.captain?.jogador_id).vs || equippedOf(snapshot.teams.B.captain?.jogador_id).vs
+            return v ? shopAssetUrl(v.art) : null
+          })()}
+        />
+      )}
 
       {mapProjectionCard && (
         <MapStatsProjection
@@ -3588,9 +3684,9 @@ export default function TirarTimePage() {
       {error && (
         <div
           style={{
-            borderRadius: 10,
-            border: '1px solid rgba(248,113,113,.35)',
-            background: 'rgba(248,113,113,.1)',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid color-mix(in srgb, var(--negative) 35%, transparent)',
+            background: 'color-mix(in srgb, var(--negative) 10%, transparent)',
             color: '#fda4af',
             padding: '10px 12px',
             fontFamily: "'Rajdhani',sans-serif",
@@ -3609,10 +3705,10 @@ export default function TirarTimePage() {
             bottom: 24,
             left: '50%',
             transform: 'translateX(-50%)',
-            borderRadius: 10,
-            border: `1px solid ${toast.type === 'ok' ? '#4ade80' : '#f87171'}`,
-            background: toast.type === 'ok' ? 'rgba(74,222,128,.15)' : 'rgba(248,113,113,.15)',
-            color: toast.type === 'ok' ? '#4ade80' : '#f87171',
+            borderRadius: 'var(--radius-md)',
+            border: `1px solid ${toast.type === 'ok' ? 'var(--positive)' : 'var(--negative)'}`,
+            background: toast.type === 'ok' ? 'color-mix(in srgb, var(--positive) 15%, transparent)' : 'color-mix(in srgb, var(--negative) 15%, transparent)',
+            color: toast.type === 'ok' ? 'var(--positive)' : 'var(--negative)',
             padding: '10px 16px',
             fontFamily: "'Rajdhani',sans-serif",
             fontWeight: 700,

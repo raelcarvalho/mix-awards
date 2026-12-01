@@ -1,4 +1,12 @@
-import { ReactNode, CSSProperties } from 'react'
+import { ReactNode, CSSProperties, MouseEvent } from 'react'
+
+/** Spotlight radial seguindo o mouse (--x/--y) — usado por .ma-card */
+export function trackSpotlight(e: MouseEvent<HTMLElement>) {
+  const el = e.currentTarget
+  const r = el.getBoundingClientRect()
+  el.style.setProperty('--x', `${e.clientX - r.left}px`)
+  el.style.setProperty('--y', `${e.clientY - r.top}px`)
+}
 
 // ─── Card ───────────────────────────────────────────────────────────────────
 interface CardProps {
@@ -19,7 +27,7 @@ export function Card({
   title,
   sub,
   badge,
-  badgeColor = '#c084fc',
+  badgeColor = 'var(--brand)',
   action,
   centerTitle = false,
   headerGap = 20,
@@ -30,8 +38,8 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl border p-6 flex flex-col ${className}`}
-      style={{ background: 'rgba(255,255,255,0.025)', borderColor: 'rgba(255,255,255,0.07)', ...style }}
+      className={`ma-panel flex flex-col ${className}`}
+      style={{ padding: 'var(--space-6)', borderRadius: 'var(--radius-lg)', ...style }}
     >
       {(title || badge || action) && (
         <div
@@ -40,8 +48,8 @@ export function Card({
         >
           <div style={centerTitle ? { textAlign: 'center', width: '100%' } : undefined}>
             {sub && (
-              <p className="text-xs tracking-widest uppercase mb-1 font-rajdhani font-bold"
-                style={{ color: 'rgba(255,255,255,0.3)', textAlign: centerTitle ? 'center' : undefined }}>
+              <p className="ma-eyebrow mb-1"
+                style={{ justifyContent: centerTitle ? 'center' : undefined }}>
                 {sub}
               </p>
             )}
@@ -59,8 +67,7 @@ export function Card({
             style={centerTitle ? { position: 'absolute', right: 0, top: 0 } : undefined}
           >
             {badge && (
-              <span className="text-xs font-bold tracking-wide px-2 py-1 rounded font-rajdhani"
-                style={{ background: `${badgeColor}18`, border: `1px solid ${badgeColor}33`, color: badgeColor }}>
+              <span className="ma-badge" style={{ color: badgeColor }}>
                 {badge}
               </span>
             )}
@@ -82,46 +89,21 @@ interface StatCardProps {
   color?: string
 }
 
-export function StatCard({ label, value, sub, icon, color = '#c084fc' }: StatCardProps) {
+export function StatCard({ label, value, sub, icon, color = 'var(--brand)' }: StatCardProps) {
+  // Número em ink; só Gold usa a cor gold. Delta/contexto na cor do papel.
+  const isGold = color === 'var(--gold)'
   return (
-    <div
-      className="rounded-2xl p-5 relative overflow-hidden cursor-default transition-all duration-200 hover:-translate-y-0.5"
-      style={{
-        background: 'rgba(255,255,255,0.03)',
-        border: `1px solid ${color}28`,
-      }}
-      onMouseEnter={e => {
-        ;(e.currentTarget as HTMLElement).style.borderColor = `${color}60`
-      }}
-      onMouseLeave={e => {
-        ;(e.currentTarget as HTMLElement).style.borderColor = `${color}28`
-      }}
-    >
-      {/* Glow corner */}
-      <div className="absolute -top-4 -right-4 w-18 h-18 rounded-full pointer-events-none"
-        style={{ background: `radial-gradient(circle, ${color}18 0%, transparent 70%)` }} />
-
+    <div className="ma-card ma-chamfer ma-stat-card overflow-hidden cursor-default" onMouseMove={trackSpotlight}
+      style={{ ['--role' as string]: color }}>
       <div className="flex justify-between items-start mb-3">
-        <span className="text-xs tracking-widest uppercase font-rajdhani font-bold"
-          style={{ color: 'rgba(255,255,255,0.4)' }}>
-          {label}
-        </span>
+        <span className="ma-eyebrow" style={{ ['--eyebrow-accent' as string]: color }}>{label}</span>
         {icon && <span className="text-xl">{icon}</span>}
       </div>
-
-      <div className="font-orbitron text-2xl font-bold text-white leading-none mb-1.5">
+      <div className="ma-stat" style={{ fontSize: 28, lineHeight: '32px', color: isGold ? 'var(--gold)' : 'var(--ink)', marginBottom: 6 }}>
         {value}
       </div>
-
-      {sub && (
-        <div className="text-xs font-bold font-rajdhani" style={{ color }}>
-          {sub}
-        </div>
-      )}
-
-      {/* Bottom accent */}
-      <div className="absolute bottom-0 left-0 h-0.5 w-2/5"
-        style={{ background: `linear-gradient(90deg, ${color}, transparent)` }} />
+      {sub && <div className="text-[13px] font-bold font-rajdhani" style={{ color }}>{sub}</div>}
+      <div className="ma-stat-card__bar" />
     </div>
   )
 }
@@ -139,35 +121,33 @@ interface BtnProps {
   className?: string
 }
 
-const SIZE_CLASS = {
-  sm: 'px-2.5 py-1 text-xs',
-  md: 'px-4 py-2 text-xs',
-  lg: 'px-6 py-2.5 text-sm',
-}
+const SIZE_CLASS = { sm: 'ma-btn--sm', md: '', lg: '' }
 
+/**
+ * Botão T3: primário (brand), gold (economia) ou secundário (borda line-strong).
+ * `color` é mapeado para a variante: brand → primário, gold → gold, demais → secundário colorido.
+ */
 export function Btn({
-  children, onClick, color = '#c084fc',
+  children, onClick, color = 'var(--brand)',
   variant = 'solid', disabled, fullWidth,
   size = 'md', type = 'button', className = '',
 }: BtnProps) {
-  const bg =
-    variant === 'solid'
-      ? `linear-gradient(135deg, ${color}, ${color}aa)`
-      : 'transparent'
-
-  const border = variant === 'ghost' ? 'transparent' : `1px solid ${color}55`
-  const textColor = variant === 'solid' ? '#fff' : color
-
+  const isGold = color === 'var(--gold)'
+  const isBrand = color === 'var(--brand)'
+  const variantClass =
+    variant === 'solid' && isBrand ? 'ma-btn--primary'
+    : isGold && variant !== 'ghost' ? 'ma-btn--gold'
+    : ''
+  const style: CSSProperties = {}
+  if (!variantClass) {
+    if (variant === 'ghost') style.borderColor = 'transparent'
+    else if (variant === 'solid') { style.borderColor = color; style.background = `color-mix(in srgb, ${color} 14%, transparent)` }
+    if (!isBrand) style.color = color
+  }
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      className={`rounded-lg font-bold tracking-wide font-rajdhani transition-all duration-200 cursor-pointer
-        ${SIZE_CLASS[size]} ${fullWidth ? 'w-full' : ''} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
-        ${className}`}
-      style={{ background: bg, border, color: textColor }}
-    >
+    <button type={type} onClick={onClick} disabled={disabled}
+      className={`ma-btn ${variantClass} ${SIZE_CLASS[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      style={style}>
       {children}
     </button>
   )
@@ -176,15 +156,16 @@ export function Btn({
 // ─── Toast ───────────────────────────────────────────────────────────────────
 export function Toast({ msg, type }: { msg: string; type: 'ok' | 'err' | '' }) {
   if (!msg) return null
-  const color = type === 'ok' ? '#4ade80' : '#f87171'
+  const color = type === 'ok' ? 'var(--positive)' : 'var(--negative)'
   return (
     <div
-      className="fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 rounded-xl font-rajdhani font-bold text-sm tracking-wide z-50 backdrop-blur-md"
+      className="fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 font-rajdhani font-bold text-sm tracking-wide z-50 backdrop-blur-md"
       style={{
-        background: type === 'ok' ? 'rgba(74,222,128,0.15)' : 'rgba(248,113,113,0.15)',
+        borderRadius: 'var(--radius-md)',
+        background: `color-mix(in srgb, ${color} 15%, var(--bg-panel))`,
         border: `1px solid ${color}`,
         color,
-        boxShadow: `0 0 24px ${color}22`,
+        boxShadow: `0 0 24px color-mix(in srgb, ${color} 13%, transparent)`,
       }}
     >
       {msg}
