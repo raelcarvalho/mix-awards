@@ -28,8 +28,8 @@ const RARITY_STYLE: Record<
   { color: string; label: string; glow: string; infoLabel: string; border: string; shadow: string }
 > = {
   normal:   { color: '#94a3b8', label: 'Normal',   glow: 'rgba(148,163,184,.2)', infoLabel: 'Carta Normal',   border: 'rgba(0,156,59,.5)',    shadow: '0 0 10px rgba(0,156,59,.25)' },
-  epica:    { color: '#a450f8', label: 'Épica',     glow: 'rgba(29, 252, 0, 0.3)', infoLabel: 'Carta Épica',    border: 'rgba(192,132,252,.6)', shadow: '0 0 14px rgba(132, 252, 186, 0.35)' },
-  lendaria: { color: '#dda600', label: 'Lendária',  glow: 'rgba(245,200,66,.35)', infoLabel: 'Carta Lendária', border: 'rgba(255,223,0,.65)',  shadow: '0 0 16px rgba(255,223,0,.4)' },
+  epica:    { color: '#a450f8', label: 'Épica',     glow: 'rgba(29, 252, 0, 0.3)', infoLabel: 'Carta Épica',    border: 'color-mix(in srgb, var(--brand) 60%, transparent)', shadow: '0 0 14px rgba(132, 252, 186, 0.35)' },
+  lendaria: { color: '#dda600', label: 'Lendária',  glow: 'color-mix(in srgb, var(--gold) 35%, transparent)', infoLabel: 'Carta Lendária', border: 'rgba(255,223,0,.65)',  shadow: '0 0 16px rgba(255,223,0,.4)' },
   mitica:   { color: '#fd07dc', label: 'Mítica',    glow: 'rgb(15, 11, 255)', infoLabel: 'Carta Mítica',   border: 'rgba(255, 255, 255, 0.7)',  shadow: '0 0 18px rgba(76, 0, 253, 0.4)' },
   god:      { color: '#56c1ff', label: 'GOD',       glow: 'rgba(86,193,255,.5)',  infoLabel: 'Carta God',      border: 'rgba(86,193,255,.8)',  shadow: '0 0 22px rgba(86,193,255,.5)' },
 }
@@ -343,7 +343,7 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
       <div
         style={{
           position: 'relative',
-          borderRadius: 18,
+          borderRadius: 'var(--radius-lg)',
           overflow: 'hidden',
           backgroundImage: "url('/copa/layout-album.png')",
           backgroundSize: 'cover',
@@ -401,16 +401,16 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
             MEU ÁLBUM DA COPA
           </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
-            <div style={{ fontSize: 13, color: 'rgba(255,255,255,.7)', fontFamily: "'Rajdhani',sans-serif" }}>
+            <div style={{ fontSize: 13, color: 'var(--ink-muted)', fontFamily: "'Rajdhani',sans-serif" }}>
               {obtidas} / {TOTAL_SLOTS} figurinhas
             </div>
-            <div style={{ height: 6, width: 160, background: 'rgba(255,255,255,.12)', borderRadius: 3, overflow: 'hidden' }}>
+            <div style={{ height: 6, width: 160, background: 'rgba(255,255,255,.12)', borderRadius: 'var(--radius-xs)', overflow: 'hidden' }}>
               <div
                 style={{
                   height: '100%',
                   width: `${pct}%`,
                   background: 'linear-gradient(90deg,#009c3b,#ffdf00)',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-xs)',
                   boxShadow: '0 0 8px rgba(255,223,0,.5)',
                   transition: 'width 1s ease',
                 }}
@@ -446,9 +446,9 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
-                background: `${v.color}0a`,
-                border: `1px solid ${v.color}22`,
-                borderRadius: 6,
+                background: `color-mix(in srgb, ${v.color} 4%, transparent)`,
+                border: `1px solid color-mix(in srgb, ${v.color} 13%, transparent)`,
+                borderRadius: 'var(--radius-sm)',
                 padding: '4px 10px',
               }}
             >
@@ -482,9 +482,9 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
             onClick={() => setCurrentPage(1)}
             disabled={currentPage === 1}
             style={{
-              width: 29, height: 29, borderRadius: 9,
+              width: 29, height: 29, borderRadius: 'var(--radius-md)',
               cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
-              border: '1px solid rgba(255,255,255,.14)',
+              border: '1px solid var(--line-strong)',
               background: 'rgba(255,255,255,.04)',
               color: currentPage === 1 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
               fontSize: 15, fontWeight: 700,
@@ -498,9 +498,9 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
             onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
             disabled={currentPage === 1}
             style={{
-              width: 29, height: 29, borderRadius: 9,
+              width: 29, height: 29, borderRadius: 'var(--radius-md)',
               cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
-              border: '1px solid rgba(255,255,255,.14)',
+              border: '1px solid var(--line-strong)',
               background: 'rgba(255,255,255,.04)',
               color: currentPage === 1 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
               fontSize: 15, fontWeight: 700,
@@ -515,7 +515,7 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
               type="button"
               onClick={() => setCurrentPage(p)}
               style={{
-                width: 33, height: 33, borderRadius: 9, cursor: 'pointer',
+                width: 33, height: 33, borderRadius: 'var(--radius-md)', cursor: 'pointer',
                 background: currentPage === p
                   ? 'linear-gradient(180deg,#ffdf00 0%,#009c3b 100%)'
                   : 'rgba(255,255,255,.03)',
@@ -534,9 +534,9 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
             onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
             disabled={currentPage === totalPages}
             style={{
-              width: 29, height: 29, borderRadius: 9,
+              width: 29, height: 29, borderRadius: 'var(--radius-md)',
               cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
-              border: '1px solid rgba(255,255,255,.14)',
+              border: '1px solid var(--line-strong)',
               background: 'rgba(255,255,255,.04)',
               color: currentPage === totalPages ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
               fontSize: 15, fontWeight: 700,
@@ -550,9 +550,9 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
             onClick={() => setCurrentPage(totalPages)}
             disabled={currentPage === totalPages}
             style={{
-              width: 29, height: 29, borderRadius: 9,
+              width: 29, height: 29, borderRadius: 'var(--radius-md)',
               cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
-              border: '1px solid rgba(255,255,255,.14)',
+              border: '1px solid var(--line-strong)',
               background: 'rgba(255,255,255,.04)',
               color: currentPage === totalPages ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
               fontSize: 15, fontWeight: 700,
@@ -569,7 +569,7 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
           style={{
             textAlign: 'center',
             padding: 60,
-            color: 'rgba(255,255,255,.3)',
+            color: 'var(--ink-muted)',
             fontFamily: "'Rajdhani',sans-serif",
           }}
         >
@@ -605,7 +605,7 @@ export default function CopaDoMundoPage({ setPage }: { setPage: (p: any) => void
             transform: 'translateX(-50%)',
             background: 'rgba(0,156,59,.15)',
             border: '1px solid #ffdf00',
-            borderRadius: 10,
+            borderRadius: 'var(--radius-md)',
             padding: '12px 24px',
             color: '#ffdf00',
             fontFamily: "'Rajdhani',sans-serif",

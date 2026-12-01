@@ -279,6 +279,15 @@ Route.group(() => {
   Route.post("/stickers", "StickersController.cadastrar");
 }).middleware("auth");
 
+// COMENTÁRIOS DE PERFIL
+Route.group(() => {
+  Route.get("/jogadores/:id/comentarios", "ComentariosController.listar");
+  Route.post("/jogadores/:id/comentarios", "ComentariosController.criar");
+  Route.delete("/jogadores/:id/comentarios/:comentarioId", "ComentariosController.excluir");
+})
+  .prefix("api")
+  .middleware("auth");
+
 // SHOP
 Route.group(() => {
   Route.post("/shop/comprar", "ShopController.comprarPacotes");
@@ -291,6 +300,25 @@ Route.group(() => {
   // Route.post("/shop/cosmeticos/comprar", "ShopController.comprarCosmetico");
   // Route.post("/shop/cosmeticos/equipar", "ShopController.equiparCosmetico");
 }).middleware("auth");
+
+// SHOP T3 — cosméticos e itens sociais (não altera pontos/rating/XP)
+Route.group(() => {
+  Route.get("/shop-t3/catalog", "ShopT3Controller.catalog");
+  Route.get("/shop-t3/equipped", "ShopT3Controller.equipped");
+  Route.get("/shop-t3/social/feed", "ShopT3Controller.socialFeed");
+  Route.get("/shop-t3/emotes", "ShopT3Controller.recentEmotes");
+}).prefix("api");
+
+Route.group(() => {
+  Route.get("/shop-t3/me", "ShopT3Controller.me");
+  Route.post("/shop-t3/purchase", "ShopT3Controller.purchase");
+  Route.put("/shop-t3/equipment/:slot", "ShopT3Controller.equip");
+  Route.post("/shop-t3/social/:id/consent", "ShopT3Controller.consent");
+  Route.delete("/shop-t3/social/:id", "ShopT3Controller.removeSocial");
+  Route.post("/shop-t3/emotes", "ShopT3Controller.sendEmote");
+})
+  .prefix("api")
+  .middleware("auth");
 
 // LOGIN E CADASTRO
 Route.group(() => {

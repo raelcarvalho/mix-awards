@@ -2,9 +2,23 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Card } from '@/components/ui/Card'
 import { useAuth } from '@/hooks/useAuth'
+import { announceAchievement, XpBar } from '@/components/t3'
+import { CosTitle, FramedAvatar, Nick, bannerStyle, useEquipped, useShowcaseSlots } from '@/components/shop/Cosmetics'
+import {
+  AchievementsTab,
+  ShowcaseSlots,
+  computeAchievements,
+  matchRating,
+  useNewAchievements,
+  useShowcase,
+  AchievementsModal,
+  type AchMission,
+} from '@/components/profile/Achievements'
 import * as api from '@/services/api'
 import PlayerProfilePreview from '@/components/profile/PlayerProfilePreview'
 import RetrospectivaModal from '@/components/retrospectiva/RetrospectivaModal'
+import ProfileComments from '@/components/profile/ProfileComments'
+import { CURRENT_SEASON_ID, parseSeasonId, SEASON_OPTIONS } from '@/config/season'
 
 interface Jogador {
   id: number
@@ -88,14 +102,9 @@ type DashboardDropdownOption = {
 }
 
 const RADAR_LABELS = ['KDA', 'ADR', 'WinRate%', 'First Kill', 'KAST%', 'Assistencia']
-const RADAR_COLORS = ['#c084fc', '#22d3ee', '#4ade80', '#fb923c', '#f472b6', '#fbbf24']
+const RADAR_COLORS = ['var(--brand)', 'var(--ct-cyan)', 'var(--positive)', 'var(--utility-orange)', '#f472b6', '#fbbf24']
 const HISTORY_POINTS_PER_PAGE = 10
 const DASHBOARD_OPEN_PARTIDA_CODE_KEY = 'dashboard_open_partida_codigo'
-const DEFAULT_SEASON_ID = 2
-const SEASON_OPTIONS = [
-  { id: 2, label: 'Temporada 2' },
-  { id: 1, label: 'Temporada 1' },
-] as const
 const MAP_CANONICAL_ORDER = [
   'de_ancient',
   'de_anubis',
@@ -390,7 +399,7 @@ function DashboardDropdown({
           alignItems: 'center',
           background: 'linear-gradient(180deg, rgba(26,31,58,.94), rgba(20,24,48,.96))',
           border: '1px solid rgba(139,92,246,.62)',
-          borderRadius: 10,
+          borderRadius: 'var(--radius-md)',
           color: '#f3f4ff',
           cursor: 'pointer',
           overflow: 'hidden',
@@ -440,7 +449,7 @@ function DashboardDropdown({
             zIndex: 80,
             background: 'linear-gradient(180deg, rgba(24,30,58,.98), rgba(18,24,48,.98))',
             border: '1px solid rgba(139,92,246,.72)',
-            borderRadius: 10,
+            borderRadius: 'var(--radius-md)',
             boxShadow: '0 14px 30px rgba(3,6,20,.6)',
             maxHeight: 220,
             overflowY: 'auto',
@@ -506,17 +515,17 @@ function MapPlayedTile({ stat }: { stat: MapStat }) {
       <div
         style={{
           padding: 1,
-          borderRadius: 11,
+          borderRadius: 'var(--radius-md)',
           background:
-            'linear-gradient(160deg, rgba(192,132,252,.85) 0%, rgba(139,92,246,.55) 40%, rgba(99,102,241,.5) 100%)',
-          boxShadow: '0 0 20px rgba(192,132,252,.22)',
+            'linear-gradient(160deg, color-mix(in srgb, var(--brand) 85%, transparent) 0%, rgba(139,92,246,.55) 40%, rgba(99,102,241,.5) 100%)',
+          boxShadow: '0 0 20px color-mix(in srgb, var(--brand) 22%, transparent)',
         }}
       >
         <div
           style={{
-            borderRadius: 10,
+            borderRadius: 'var(--radius-md)',
             background: 'linear-gradient(180deg, rgba(13,19,36,.98) 0%, rgba(12,17,31,.98) 100%)',
-            border: '1px solid rgba(192,132,252,.25)',
+            border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)',
             overflow: 'hidden',
           }}
         >
@@ -524,7 +533,7 @@ function MapPlayedTile({ stat }: { stat: MapStat }) {
             style={{
               height: 214,
               background:
-                'radial-gradient(120% 100% at 50% 0%, rgba(192,132,252,.14) 0%, rgba(10,15,28,.95) 78%)',
+                'radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--brand) 14%, transparent) 0%, rgba(10,15,28,.95) 78%)',
               position: 'relative',
             }}
           >
@@ -564,7 +573,7 @@ function MapPlayedTile({ stat }: { stat: MapStat }) {
                 fontSize: 11,
                 letterSpacing: 0.8,
                 fontWeight: 700,
-                color: '#fff',
+                color: 'var(--ink)',
                 textAlign: 'center',
                 textTransform: 'uppercase',
               }}
@@ -575,7 +584,7 @@ function MapPlayedTile({ stat }: { stat: MapStat }) {
 
           <div style={{ padding: '8px 9px 10px', fontFamily: "'Rajdhani',sans-serif" }}>
             <div style={{ color: 'rgba(255,255,255,.84)', fontSize: 14, fontWeight: 700, lineHeight: 1.1 }}>
-              Partidas: <span style={{ color: '#fff' }}>{stat.matches}</span>
+              Partidas: <span style={{ color: 'var(--ink)' }}>{stat.matches}</span>
             </div>
             <div
               style={{
@@ -586,7 +595,7 @@ function MapPlayedTile({ stat }: { stat: MapStat }) {
                 marginTop: 4,
               }}
             >
-              Vitórias: <span style={{ color: '#4ade80' }}>{stat.wins}</span>
+              Vitórias: <span style={{ color: 'var(--positive)' }}>{stat.wins}</span>
             </div>
             <div
               style={{
@@ -601,7 +610,7 @@ function MapPlayedTile({ stat }: { stat: MapStat }) {
               <span
                 style={{
                   color:
-                    stat.winRate >= 60 ? '#4ade80' : stat.winRate >= 50 ? '#f5c842' : stat.winRate > 0 ? '#fb923c' : '#94a3b8',
+                    stat.winRate >= 60 ? 'var(--positive)' : stat.winRate >= 50 ? 'var(--gold)' : stat.winRate > 0 ? 'var(--utility-orange)' : '#94a3b8',
                 }}
               >
                 {stat.winRate.toFixed(0)}%
@@ -633,9 +642,9 @@ function HighlightMapIcon({
           width: size,
           height: size,
           borderRadius: '50%',
-          border: '1px solid rgba(255,255,255,.18)',
+          border: '1px solid var(--line-strong)',
           background: 'rgba(255,255,255,.04)',
-          color: '#fff',
+          color: 'var(--ink)',
           display: 'grid',
           placeItems: 'center',
           fontFamily: "'Orbitron',monospace",
@@ -657,7 +666,7 @@ function HighlightMapIcon({
         height: size,
         borderRadius: '50%',
         objectFit: 'cover',
-        border: '1px solid rgba(255,255,255,.24)',
+        border: '1px solid var(--line-strong)',
         boxShadow: '0 0 12px rgba(129,140,248,.22)',
       }}
       onError={() => {
@@ -676,16 +685,17 @@ type DashboardPageProps = {
 }
 
 export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardPageProps) {
-  const { user, jogadorId, isLogged, refreshGold } = useAuth()
+  const { user, jogadorId, isLogged, refreshGold, isAdmin } = useAuth()
   const queryClient = useQueryClient()
   const [claimingMissions, setClaimingMissions] = useState(false)
   const [claimToast, setClaimToast] = useState('')
   const [animated, setAnimated] = useState(false)
   const [historyPage, setHistoryPage] = useState(0)
   const [hoveredHistoryPointKey, setHoveredHistoryPointKey] = useState<string | null>(null)
-  const [seasonId, setSeasonId] = useState<number>(DEFAULT_SEASON_ID)
+  const [seasonId, setSeasonId] = useState<number>(CURRENT_SEASON_ID)
   const [monthKey, setMonthKey] = useState<string>('all')
   const [retrospectivaOpen, setRetrospectivaOpen] = useState(false)
+  const [achOpen, setAchOpen] = useState(false)
 
   const {
     data: dashData,
@@ -792,6 +802,20 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
       return () => clearTimeout(t)
     }
   }, [loading])
+
+  const { data: albumProgress = null } = useQuery({
+    queryKey: ['dashboard-album-progress', isLogged, jogador?.id, jogadorId],
+    enabled: isLogged && toNumber(jogador?.id) > 0 && toNumber(jogador?.id) === toNumber(jogadorId),
+    queryFn: async () => {
+      const raw: any = await api.meuAlbum().catch(() => null)
+      const payload = raw?.resultados ?? raw
+      if (!payload) return null
+      const figs: any[] = Array.isArray(payload?.figurinhas) ? payload.figurinhas : []
+      const obtidas = Number(payload?.progresso?.obtidas ?? 0) || figs.filter((f) => !!f?.possui).length
+      const total = Number(payload?.progresso?.total ?? figs.length) || 0
+      return total > 0 ? { obtidas, total } : null
+    },
+  })
 
   const missionsQueryKey = ['dashboard-missions', jogador?.id] as const
   const { data: missions = [] } = useQuery({
@@ -985,6 +1009,33 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
     }))
   }, [currentPlayerAdr, currentPlayerId, currentPlayerName, fallbackPartsCount, partidas])
 
+  // ── T3 · Conquistas: calculadas antes dos returns antecipados (regra de hooks) ──
+  const isOwnProfile = isLogged && toNumber(jogador?.id) > 0 && toNumber(jogador?.id) === toNumber(jogadorId)
+  const achievements = useMemo(
+    () =>
+      computeAchievements({
+        player: (jogador as any) ?? null,
+        allPlayers: (isLogged ? dashData?.allJogadores ?? [] : []) as any[],
+        matches: (isLogged ? dashData?.partidas ?? [] : []) as any[],
+        seasonId,
+        album: isOwnProfile ? albumProgress : null,
+      }),
+    // dashData é estável entre renders; os arrays derivados (allJogadores/partidas) não
+    [jogador, dashData, isLogged, seasonId, isOwnProfile, albumProgress]
+  )
+  const showcaseSlotCount = useShowcaseSlots(jogador?.id)
+  const showcase = useShowcase(jogador?.id, achievements, isOwnProfile, showcaseSlotCount)
+  // Cosméticos do Shop T3 equipados por este jogador + recados/placas ativos no perfil
+  const equippedOf = useEquipped([jogador?.id])
+  const profileEq = equippedOf(jogador?.id)
+  const { data: profileSocial = [] } = useQuery({
+    queryKey: ['shop-t3-profile-social', jogador?.id],
+    enabled: toNumber(jogador?.id) > 0,
+    queryFn: async () => (await api.shopT3Feed(toNumber(jogador?.id))).items,
+    staleTime: 30_000,
+  })
+  const freshAchievements = useNewAchievements(jogador?.id, achievements, isOwnProfile)
+
   if (!isLogged) {
     return (
       <div
@@ -1016,7 +1067,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
           alignItems: 'center',
           justifyContent: 'center',
           height: '50vh',
-          color: 'rgba(255,255,255,.3)',
+          color: 'var(--ink-muted)',
           fontFamily: "'Rajdhani',sans-serif",
           fontSize: 16,
         }}
@@ -1030,7 +1081,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh', flexDirection: 'column', gap: 12 }}>
         <div style={{ fontFamily: "'Orbitron',monospace", fontSize: 18, color: 'rgba(255,255,255,.2)', letterSpacing: 4 }}>SEM DADOS</div>
-        <div style={{ fontSize: 13, color: 'rgba(255,255,255,.3)', fontFamily: "'Rajdhani',sans-serif" }}>Nenhum jogador encontrado no ranking.</div>
+        <div style={{ fontSize: 13, color: 'var(--ink-muted)', fontFamily: "'Rajdhani',sans-serif" }}>Nenhum jogador encontrado no ranking.</div>
         {!!loadError && (
           <div style={{ fontSize: 12, color: '#fda4af', fontFamily: "'Rajdhani',sans-serif" }}>{loadError}</div>
         )}
@@ -1262,7 +1313,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
     lastPlayerMatch?.won === true ? 'Vitória' : lastPlayerMatch?.won === false ? 'Derrota' : 'N/A'
   const lastMatchPoints = Math.abs(toNumber(lastPlayerMatch?.ratingPoints))
   const colorByResult = (won: boolean | null) =>
-    won === false ? '#f87171' : won === true ? '#4ade80' : '#57b6ff'
+    won === false ? 'var(--negative)' : won === true ? 'var(--positive)' : '#57b6ff'
   const openHistoryMatch = (codigo: string | number | null | undefined) => {
     const code = String(codigo ?? '').trim()
     if (!code || code === '-') return
@@ -1293,20 +1344,20 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
   )
   const dashboardGlowCardStyle = {
     boxShadow:
-      '0 0 0 1px rgba(192,132,252,.16) inset, 0 0 22px rgba(192,132,252,.14), 0 0 40px rgba(129,140,248,.08)',
-    borderColor: 'rgba(192,132,252,.28)',
+      '0 0 0 1px color-mix(in srgb, var(--brand) 16%, transparent) inset, 0 0 22px color-mix(in srgb, var(--brand) 14%, transparent), 0 0 40px rgba(129,140,248,.08)',
+    borderColor: 'color-mix(in srgb, var(--brand) 28%, transparent)',
   } as const
   const historyStatItems = [
-    { label: 'ADR', value: adr.toFixed(1), color: '#f5c842' },
-    { label: 'Kills', value: kills, color: '#22d3ee' },
-    { label: 'Assistências', value: asst, color: '#c084fc' },
-    { label: 'Mortes', value: deaths, color: '#f87171' },
+    { label: 'ADR', value: adr.toFixed(1), color: 'var(--gold)' },
+    { label: 'Kills', value: kills, color: 'var(--ct-cyan)' },
+    { label: 'Assistências', value: asst, color: 'var(--brand)' },
+    { label: 'Mortes', value: deaths, color: 'var(--negative)' },
     { label: 'K/D/A', value: kda.toFixed(2), color: '#a78bfa' },
-    { label: 'KAST%', value: `${kast.toFixed(0)}%`, color: '#4ade80' },
-    { label: 'First Kill', value: fk, color: '#fb923c' },
-    { label: 'Multi Kills', value: multiKills, color: '#22d3ee' },
+    { label: 'KAST%', value: `${kast.toFixed(0)}%`, color: 'var(--positive)' },
+    { label: 'First Kill', value: fk, color: 'var(--utility-orange)' },
+    { label: 'Multi Kills', value: multiKills, color: 'var(--ct-cyan)' },
     { label: 'Partidas', value: nParts, color: '#94a3b8' },
-    { label: 'Vitórias', value: wins, color: '#4ade80' },
+    { label: 'Vitórias', value: wins, color: 'var(--positive)' },
   ]
   const missionCards: MissionCardItem[] = (() => {
     const normalized = safeArray<api.PlayerMission>(missions)
@@ -1355,6 +1406,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
       queryClient.setQueryData(missionsQueryKey, safeArray<api.PlayerMission>(result.missoes))
       await refreshGold()
       setClaimToast(`✓ +${result.gold_creditado || 40} gold resgatado! Novas missões liberadas.`)
+      announceAchievement({ title: 'Missões completas', desc: `+${result.gold_creditado || 40} gold`, icon: '◎' })
       window.setTimeout(() => setClaimToast(''), 2800)
     } catch (err: any) {
       setClaimToast(err?.message || 'Erro ao resgatar recompensa.')
@@ -1363,6 +1415,14 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
       setClaimingMissions(false)
     }
   }
+
+  // ── T3 · Perfil: conquistas, vitrine e KPIs ──────────────────────────────
+  const matchRatings = partidas.map((m) => matchRating(m as any)).filter((v): v is number => v != null)
+  const avgRating = matchRatings.length ? matchRatings.reduce((acc, v) => acc + v, 0) / matchRatings.length : null
+  const kdRatio = deaths > 0 ? kills / deaths : kills
+  const achMissions: AchMission[] = realMissions.length
+    ? missionCards.map((m) => ({ id: m.id, name: m.name, description: m.description, progress: m.progress, target: m.target, completed: m.completed }))
+    : []
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -1392,25 +1452,102 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
           justifyContent: 'space-between',
           gap: 12,
           padding: '14px 20px',
-          borderRadius: 12,
-          border: '1px solid rgba(74,222,128,.4)',
-          background: 'linear-gradient(90deg, rgba(74,222,128,.12), rgba(34,211,238,.08))',
+          borderRadius: 'var(--radius-md)',
+          border: '1px solid color-mix(in srgb, var(--positive) 40%, transparent)',
+          background: 'linear-gradient(90deg, color-mix(in srgb, var(--positive) 12%, transparent), color-mix(in srgb, var(--ct-cyan) 8%, transparent))',
           cursor: 'pointer',
           textAlign: 'left',
         }}
       >
         <div>
-          <div style={{ fontFamily: "'Rajdhani',sans-serif", fontWeight: 800, fontSize: 17, color: '#fff', letterSpacing: 0.5 }}>
+          <div style={{ fontFamily: "'Rajdhani',sans-serif", fontWeight: 800, fontSize: 17, color: 'var(--ink)', letterSpacing: 0.5 }}>
             📼 Sua Retrospectiva — 2° Season
           </div>
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,.6)' }}>
+          <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
             Mapas, stats, parceiro de mix e sua posição final. Toque para reviver a temporada.
           </div>
         </div>
-        <span style={{ fontSize: 22, color: '#4ade80' }}>▶</span>
+        <span style={{ fontSize: 22, color: 'var(--positive)' }}>▶</span>
       </button>
       <RetrospectivaModal open={retrospectivaOpen} onClose={() => setRetrospectivaOpen(false)} />
 
+      {/* Header fixo do perfil (largura total) */}
+      <section className='profile-header ma-panel ma-chamfer' style={bannerStyle(profileEq)}>
+        {/* sem banner: grade tática; com banner: só a arte (a grade cobriria a imagem) */}
+        {!profileEq.banner && (
+          <div aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'inherit', zIndex: -1 }}>
+            <div className='ma-hero__grid' />
+            <div className='ma-hero__vignette' />
+          </div>
+        )}
+        <div className='profile-header__id'>
+          <FramedAvatar eq={profileEq} size={92}>
+            {jogador.imagem ? (
+              <img src={jogador.imagem} alt='' className='profile-header__avatar' />
+            ) : (
+              <div className='profile-header__avatar'>{String(jogador.nome || '?').slice(0, 1).toUpperCase()}</div>
+            )}
+          </FramedAvatar>
+          <div style={{ minWidth: 0 }}>
+            <div className='profile-header__name'><Nick eq={profileEq}>{jogador.nome}</Nick></div>
+            <CosTitle eq={profileEq} style={{ marginTop: 4 }} />
+            <div className='profile-header__meta'>
+              <img src={levelIconUrl} alt='' style={{ width: 22, height: 22, objectFit: 'contain' }} />
+              <span className='ma-eyebrow ma-eyebrow--plain' style={{ color: 'var(--ink-muted)' }}>
+                {String(jogador.level_nome || '').trim() || `Level ${normalizedLevel}`}
+              </span>
+            </div>
+            <div style={{ marginTop: 8, maxWidth: 260 }}>
+              <XpBar level={normalizedLevel} xp={isMaxLevel ? 100 : xpCurrent} xpToNext={isMaxLevel ? 100 : xpNext} label={`${xpCurrent}/${xpNext} XP`} />
+            </div>
+          </div>
+        </div>
+
+        <ShowcaseSlots
+          achievements={achievements}
+          ids={showcase.ids}
+          total={showcase.unlocked.length}
+          isOwn={isOwnProfile}
+          onMove={showcase.move}
+          onMore={() => setAchOpen(true)}
+          unlockedCount={achievements.filter((x) => x.unlocked).length}
+          totalCount={achievements.length}
+          slots={showcaseSlotCount}
+          fresh={freshAchievements}
+        />
+
+        <div className='profile-kpis'>
+          {[
+            { label: 'Rating', value: avgRating != null ? avgRating.toFixed(2) : '—', color: avgRating != null && avgRating >= 1.1 ? 'var(--positive)' : avgRating != null && avgRating < 0.85 ? 'var(--negative)' : 'var(--ink)' },
+            { label: 'ADR', value: adr.toFixed(1), color: 'var(--ink)' },
+            { label: 'K/D', value: kdRatio.toFixed(2), color: kdRatio >= 1 ? 'var(--positive)' : 'var(--negative)' },
+            { label: 'Winrate', value: `${winRate.toFixed(0)}%`, color: 'var(--ink)' },
+          ].map((k) => (
+            <div key={k.label} className='profile-kpi'>
+              <span className='ma-eyebrow ma-eyebrow--plain'>{k.label}</span>
+              <b style={{ color: k.color }}>{k.value}</b>
+            </div>
+          ))}
+        </div>
+      </section>
+
+
+      {achOpen && (
+        <AchievementsModal onClose={() => setAchOpen(false)}>
+        <AchievementsTab
+          achievements={achievements}
+          showcaseIds={showcase.ids}
+          onTogglePin={showcase.toggle}
+          isOwn={isOwnProfile}
+          fresh={freshAchievements}
+          missions={achMissions}
+        />
+        </AchievementsModal>
+      )}
+
+
+
+      {(
       <div className="grid grid-cols-1 xl:grid-cols-[360px_420px_minmax(0,1fr)] 2xl:grid-cols-[380px_440px_minmax(0,1fr)] gap-3.5 items-stretch">
         <PlayerProfilePreview
           playerName={jogador.nome}
@@ -1427,7 +1564,6 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
 
         <Card
           title="Gráfico do Jogador"
-          centerTitle
           titleStyle={{ marginTop: 5, width: '100%', letterSpacing: 0.3 }}
           action={
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginTop: 5 }}>
@@ -1435,7 +1571,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                 value={seasonId}
                 onChange={(nextValue) => {
                   const next = Number(nextValue)
-                  setSeasonId(next === 1 ? 1 : 2)
+                  setSeasonId(parseSeasonId(next))
                   setMonthKey('all')
                 }}
                 options={SEASON_OPTIONS.map((opt) => ({
@@ -1482,15 +1618,15 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                     return `${150 + pr * Math.cos(angle)},${150 + pr * Math.sin(angle)}`
                   })
                   .join(' ')}
-                fill="rgba(192,132,252,.15)"
-                stroke="rgba(192,132,252,.7)"
+                fill="color-mix(in srgb, var(--brand) 15%, transparent)"
+                stroke="color-mix(in srgb, var(--brand) 70%, transparent)"
                 strokeWidth={1.5}
                 style={{ transition: 'all 1.3s cubic-bezier(.2,.8,.2,1)' }}
               />
               {radarVals.map((v, i) => {
                 const angle = (i / 6) * 2 * Math.PI - Math.PI / 2
                 const pr = animated ? (v / 100) * 108 : 0
-                return <circle key={i} cx={150 + pr * Math.cos(angle)} cy={150 + pr * Math.sin(angle)} r={5} fill={RADAR_COLORS[i]} stroke="#09091a" strokeWidth={2} style={{ transition: 'all 1.3s cubic-bezier(.2,.8,.2,1)' }} />
+                return <circle key={i} cx={150 + pr * Math.cos(angle)} cy={150 + pr * Math.sin(angle)} r={5} fill={RADAR_COLORS[i]} stroke="var(--bg-void)" strokeWidth={2} style={{ transition: 'all 1.3s cubic-bezier(.2,.8,.2,1)' }} />
               })}
               {RADAR_LABELS.map((label, i) => {
                 const angle = (i / 6) * 2 * Math.PI - Math.PI / 2
@@ -1509,7 +1645,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
               >
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     color: RADAR_COLORS[i],
                     fontFamily: "'Rajdhani',sans-serif",
                     fontWeight: 700,
@@ -1537,7 +1673,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
           <div
             style={{
               marginTop: 8,
-              borderRadius: 10,
+              borderRadius: 'var(--radius-md)',
               border: '1px solid rgba(139,92,246,.24)',
               background: 'linear-gradient(180deg, rgba(16,19,40,.78), rgba(11,16,31,.9))',
               padding: '10px 10px 9px',
@@ -1600,9 +1736,9 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                         <span
                           style={{
                             fontFamily: "'Orbitron',monospace",
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: 700,
-                            color: 'rgba(255,255,255,.78)',
+                            color: 'var(--ink-muted)',
                             flexShrink: 0,
                           }}
                         >
@@ -1615,7 +1751,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                       <div
                         style={{
                           height: 7,
-                          borderRadius: 999,
+                          borderRadius: 'var(--radius-full)',
                           background: 'rgba(255,255,255,.12)',
                           overflow: 'hidden',
                         }}
@@ -1624,7 +1760,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                           style={{
                             width: `${mission.percentage}%`,
                             height: '100%',
-                            borderRadius: 999,
+                            borderRadius: 'var(--radius-full)',
                             background:
                               'linear-gradient(90deg, rgba(168,85,247,.95) 0%, rgba(129,140,248,.95) 100%)',
                             boxShadow: '0 0 12px rgba(168,85,247,.35)',
@@ -1636,14 +1772,14 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                       <div
                         style={{
                           height: 22,
-                          borderRadius: 7,
+                          borderRadius: 'var(--radius-sm)',
                           border: '1px solid rgba(250,204,21,.38)',
                           background: 'rgba(250,204,21,.08)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontFamily: "'Orbitron',monospace",
-                          fontSize: 10.5,
+                          fontSize: 11,
                           fontWeight: 700,
                           color: '#facc15',
                           letterSpacing: 0.65,
@@ -1668,7 +1804,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                   marginTop: 10,
                   width: '100%',
                   height: 38,
-                  borderRadius: 9,
+                  borderRadius: 'var(--radius-md)',
                   border: '1px solid rgba(250,204,21,.55)',
                   background: 'linear-gradient(90deg, rgba(250,204,21,.18), rgba(245,158,11,.18))',
                   color: '#fde68a',
@@ -1706,7 +1842,6 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
           <Card
             title="Histórico do Jogador"
-            centerTitle
             titleStyle={{ marginTop: 5, width: '100%', letterSpacing: 0.3 }}
             style={{ ...dashboardGlowCardStyle, flex: 1, minHeight: 0 }}
             action={
@@ -1715,12 +1850,12 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                   <button
                     onClick={() => setHistoryPage((prev) => Math.max(0, prev - 1))}
                     style={{
-                      border: '1px solid rgba(255,255,255,.18)',
-                      borderRadius: 7,
+                      border: '1px solid var(--line-strong)',
+                      borderRadius: 'var(--radius-sm)',
                       width: 28,
                       height: 28,
                       background: 'rgba(255,255,255,.06)',
-                      color: '#fff',
+                      color: 'var(--ink)',
                       fontSize: 16,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -1731,7 +1866,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                   </button>
                 )}
                 {historyTotalPages > 1 && (
-                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,.5)', fontFamily: "'Orbitron',monospace" }}>
+                  <span style={{ fontSize: 11, color: 'var(--ink-muted)', fontFamily: "'Orbitron',monospace" }}>
                     {safeHistoryPage + 1}/{historyTotalPages}
                   </span>
                 )}
@@ -1739,12 +1874,12 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                   <button
                     onClick={() => setHistoryPage((prev) => Math.min(historyTotalPages - 1, prev + 1))}
                     style={{
-                      border: '1px solid rgba(255,255,255,.18)',
-                      borderRadius: 7,
+                      border: '1px solid var(--line-strong)',
+                      borderRadius: 'var(--radius-sm)',
                       width: 28,
                       height: 28,
                       background: 'rgba(255,255,255,.06)',
-                      color: '#fff',
+                      color: 'var(--ink)',
                       fontSize: 16,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -1773,7 +1908,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  borderRadius: 10,
+                  borderRadius: 'var(--radius-md)',
                   border: '1px dashed rgba(255,255,255,.18)',
                   color: 'rgba(255,255,255,.8)',
                   fontFamily: "'Rajdhani',sans-serif",
@@ -1888,9 +2023,9 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                         : `${ratingPts}`
                     const deltaColor =
                       hoveredHistoryPoint.match.won === false
-                        ? '#f87171'
+                        ? 'var(--negative)'
                         : hoveredHistoryPoint.match.won === true
-                        ? '#4ade80'
+                        ? 'var(--positive)'
                         : '#cbd5e1'
 
                     return (
@@ -1914,9 +2049,9 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                           fontFamily="'Rajdhani',sans-serif"
                         >
                           <tspan>{hoveredHistoryPoint.match.team1Name}</tspan>
-                          <tspan fill="#22d3ee">{` ${scoreA}`}</tspan>
+                          <tspan fill="var(--ct-cyan)">{` ${scoreA}`}</tspan>
                           <tspan fill="#dbeafe"> x </tspan>
-                          <tspan fill="#fb923c">{scoreB}</tspan>
+                          <tspan fill="var(--utility-orange)">{scoreB}</tspan>
                           <tspan>{` ${hoveredHistoryPoint.match.team2Name}`}</tspan>
                         </text>
                         <text
@@ -1960,9 +2095,9 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: 7, marginTop: 8, paddingLeft: 5, paddingRight: 5 }}>
               {historyStatItems.map((s) => (
-                <div key={s.label} style={{ background: 'rgba(255,255,255,.035)', border: `1px solid ${s.color}25`, borderRadius: 8, padding: '6px 8px', textAlign: 'center' }}>
+                <div key={s.label} style={{ background: 'rgba(255,255,255,.035)', border: `1px solid color-mix(in srgb, ${s.color} 15%, transparent)`, borderRadius: 'var(--radius-sm)', padding: '6px 8px', textAlign: 'center' }}>
                   <div style={{ fontFamily: "'Orbitron',monospace", fontSize: 14, fontWeight: 700, color: '#ffffff', lineHeight: 1, marginBottom: 3 }}>{s.value}</div>
-                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,.82)', fontFamily: "'Rajdhani',sans-serif", letterSpacing: 1, fontWeight: 700 }}>{s.label.toUpperCase()}</div>
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,.82)', fontFamily: "'Rajdhani',sans-serif", letterSpacing: 1, fontWeight: 700 }}>{s.label.toUpperCase()}</div>
                 </div>
               ))}
             </div>
@@ -1980,8 +2115,8 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
             >
               <div
                 style={{
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,.1)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--line)',
                   background: 'rgba(9,14,29,.75)',
                   padding: '8px 6px',
                   textAlign: 'center',
@@ -1990,56 +2125,56 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                 <div style={{ display: 'grid', placeItems: 'center', marginBottom: 5 }}>
                   <HighlightMapIcon mapKey={bestMapEntry?.mapKey} size={40} />
                 </div>
-                <div style={{ fontSize: 7.2, color: 'rgba(255,255,255,.6)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Melhor mapa</div>
-                <div style={{ fontSize: 15, lineHeight: 1, color: '#fff', fontFamily: "'Rajdhani',sans-serif", fontWeight: 700, textTransform: 'uppercase', marginTop: 2 }}>{bestMapLabel}</div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Melhor mapa</div>
+                <div style={{ fontSize: 15, lineHeight: 1, color: 'var(--ink)', fontFamily: "'Rajdhani',sans-serif", fontWeight: 700, textTransform: 'uppercase', marginTop: 2 }}>{bestMapLabel}</div>
               </div>
 
               <div
                 style={{
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,.1)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--line)',
                   background: 'rgba(9,14,29,.75)',
                   padding: '8px 6px',
                   textAlign: 'center',
                 }}
               >
                 <div style={{ fontSize: 28, lineHeight: 1, marginBottom: 5 }}>🏅</div>
-                <div style={{ fontSize: 7.2, color: 'rgba(255,255,255,.6)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Sequência de vitórias</div>
-                <div style={{ fontSize: 24, lineHeight: 1, color: '#fff', fontFamily: "'Orbitron',monospace", fontWeight: 700, marginTop: 2 }}>{longestWinStreak}</div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Sequência de vitórias</div>
+                <div style={{ fontSize: 24, lineHeight: 1, color: 'var(--ink)', fontFamily: "'Orbitron',monospace", fontWeight: 700, marginTop: 2 }}>{longestWinStreak}</div>
               </div>
 
               <div
                 style={{
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,.1)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--line)',
                   background: 'rgba(9,14,29,.75)',
                   padding: '8px 6px',
                   textAlign: 'center',
                 }}
               >
                 <div style={{ fontSize: 27, lineHeight: 1, marginBottom: 5 }}>📈</div>
-                <div style={{ fontSize: 7.2, color: 'rgba(255,255,255,.6)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Melhor rating</div>
-                <div style={{ fontSize: 23, lineHeight: 1, color: '#fff', fontFamily: "'Orbitron',monospace", fontWeight: 700, marginTop: 2 }}>{bestRating.toFixed(1)}</div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Melhor rating</div>
+                <div style={{ fontSize: 23, lineHeight: 1, color: 'var(--ink)', fontFamily: "'Orbitron',monospace", fontWeight: 700, marginTop: 2 }}>{bestRating.toFixed(1)}</div>
               </div>
 
               <div
                 style={{
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,.1)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--line)',
                   background: 'rgba(9,14,29,.75)',
                   padding: '8px 6px',
                   textAlign: 'center',
                 }}
               >
                 <div style={{ fontSize: 27, lineHeight: 1, marginBottom: 5 }}>🪙</div>
-                <div style={{ fontSize: 7.2, color: 'rgba(255,255,255,.6)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Maior ponto última</div>
-                <div style={{ fontSize: 23, lineHeight: 1, color: '#fff', fontFamily: "'Orbitron',monospace", fontWeight: 700, marginTop: 2 }}>{lastMatchPoints.toFixed(0)}</div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Maior ponto última</div>
+                <div style={{ fontSize: 23, lineHeight: 1, color: 'var(--ink)', fontFamily: "'Orbitron',monospace", fontWeight: 700, marginTop: 2 }}>{lastMatchPoints.toFixed(0)}</div>
               </div>
 
               <div
                 style={{
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,.1)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--line)',
                   background: 'rgba(9,14,29,.75)',
                   padding: '8px 6px',
                   textAlign: 'center',
@@ -2048,26 +2183,26 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                 <div style={{ display: 'grid', placeItems: 'center', marginBottom: 5 }}>
                   <HighlightMapIcon mapKey={favoriteMapEntry?.mapKey} size={40} />
                 </div>
-                <div style={{ fontSize: 7.2, color: 'rgba(255,255,255,.6)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Mapa preferido</div>
-                <div style={{ fontSize: 15, lineHeight: 1, color: '#fff', fontFamily: "'Rajdhani',sans-serif", fontWeight: 700, textTransform: 'uppercase', marginTop: 2 }}>{favoriteMapLabel}</div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Mapa preferido</div>
+                <div style={{ fontSize: 15, lineHeight: 1, color: 'var(--ink)', fontFamily: "'Rajdhani',sans-serif", fontWeight: 700, textTransform: 'uppercase', marginTop: 2 }}>{favoriteMapLabel}</div>
               </div>
 
               <div
                 style={{
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,.1)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--line)',
                   background: 'rgba(9,14,29,.75)',
                   padding: '8px 6px',
                   textAlign: 'center',
                 }}
               >
                 <div style={{ fontSize: 26, lineHeight: 1, marginBottom: 5 }}>📅</div>
-                <div style={{ fontSize: 7.2, color: 'rgba(255,255,255,.6)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Última partida</div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', lineHeight: 1.1 }}>Última partida</div>
                 <div
                   style={{
                     fontSize: 14,
                     lineHeight: 1.1,
-                    color: '#fff',
+                    color: 'var(--ink)',
                     fontFamily: "'Orbitron',monospace",
                     fontWeight: 700,
                     marginTop: 2,
@@ -2084,7 +2219,9 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
           </Card>
         </div>
       </div>
+      )}
 
+      {(
       <Card
         title="Mapas Jogados"
         titleStyle={{ marginLeft: 10, marginTop: 5 }}
@@ -2109,8 +2246,8 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
               marginRight: 5,
               width: 'calc(100% - 5px)',
               boxSizing: 'border-box',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,.08)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--line)',
               background: 'rgba(255,255,255,.02)',
               padding: '9px 9px 8px',
             }}
@@ -2121,10 +2258,10 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                 fontSize: 16,
                 fontWeight: 700,
                 letterSpacing: 0.6,
-                color: '#fff',
+                color: 'var(--ink)',
                 marginBottom: 8,
                 paddingBottom: 6,
-                borderBottom: '1px solid rgba(255,255,255,.08)',
+                borderBottom: '1px solid var(--line)',
                 textTransform: 'uppercase',
               }}
             >
@@ -2134,7 +2271,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
             {latestIndividualMatches.length === 0 ? (
               <div
                 style={{
-                  color: 'rgba(255,255,255,.45)',
+                  color: 'var(--ink-muted)',
                   fontFamily: "'Rajdhani',sans-serif",
                   fontSize: 13,
                   fontWeight: 700,
@@ -2149,8 +2286,8 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                   <div
                     key={`last-match-${m.id}-${idx}`}
                     style={{
-                      borderRadius: 8,
-                      border: '1px solid rgba(255,255,255,.08)',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--line)',
                       background: 'rgba(255,255,255,.03)',
                       padding: '6px 7px',
                     }}
@@ -2168,7 +2305,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                         style={{
                           fontFamily: "'Orbitron',monospace",
                           fontSize: 11,
-                          color: '#fff',
+                          color: 'var(--ink)',
                           fontWeight: 700,
                           letterSpacing: 0.4,
                           textTransform: 'uppercase',
@@ -2178,7 +2315,7 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                       </span>
                       <span
                         style={{
-                          fontSize: 9,
+                          fontSize: 11,
                           fontWeight: 700,
                           fontFamily: "'Rajdhani',sans-serif",
                           color: colorByResult(m.won),
@@ -2199,13 +2336,13 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
                         letterSpacing: 0.15,
                       }}
                     >
-                      <span style={{ color: 'rgba(255,255,255,.6)' }}>K</span> {m.kills} ·{' '}
-                      <span style={{ color: 'rgba(255,255,255,.6)' }}>A</span> {m.assists} ·{' '}
-                      <span style={{ color: 'rgba(255,255,255,.6)' }}>D</span> {m.deaths} ·{' '}
-                      <span style={{ color: 'rgba(255,255,255,.6)' }}>KDA</span> {m.kda.toFixed(2)} ·{' '}
-                      <span style={{ color: 'rgba(255,255,255,.6)' }}>KAST</span> {m.kast.toFixed(0)}% ·{' '}
-                      <span style={{ color: 'rgba(255,255,255,.6)' }}>FK</span> {m.firstKill} ·{' '}
-                      <span style={{ color: 'rgba(255,255,255,.6)' }}>MK</span> {m.multiKill}
+                      <span style={{ color: 'var(--ink-muted)' }}>K</span> {m.kills} ·{' '}
+                      <span style={{ color: 'var(--ink-muted)' }}>A</span> {m.assists} ·{' '}
+                      <span style={{ color: 'var(--ink-muted)' }}>D</span> {m.deaths} ·{' '}
+                      <span style={{ color: 'var(--ink-muted)' }}>KDA</span> {m.kda.toFixed(2)} ·{' '}
+                      <span style={{ color: 'var(--ink-muted)' }}>KAST</span> {m.kast.toFixed(0)}% ·{' '}
+                      <span style={{ color: 'var(--ink-muted)' }}>FK</span> {m.firstKill} ·{' '}
+                      <span style={{ color: 'var(--ink-muted)' }}>MK</span> {m.multiKill}
                     </div>
                   </div>
                 ))}
@@ -2214,13 +2351,33 @@ export default function DashboardPage({ setPage, dashboardPlayerId }: DashboardP
           </div>
         </div>
       </Card>
+      )}
+
+      {profileSocial.length > 0 && (
+        <section className='ma-panel' style={{ padding: '12px 16px', borderRadius: 'var(--radius-lg)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className='ma-eyebrow'>Em destaque no perfil</span>
+          {profileSocial.map((s) => (
+            <div key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-raised)', borderLeft: `2px solid ${s.tipo === 'prank' ? 'var(--utility-orange)' : 'var(--gold)'}` }}>
+              <span style={{ fontSize: 18 }}>{s.tipo === 'prank' ? '🪧' : '📌'}</span>
+              <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{s.conteudo || (s.tipo === 'prank' ? 'Placa de zoeira' : '')}</span>
+              <span style={{ marginLeft: 'auto', color: 'var(--ink-muted)', fontSize: 12 }}>
+                por {s.autor} · até {new Date(s.expira_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {toNumber(jogador?.id) > 0 && (
+        <ProfileComments jogadorId={toNumber(jogador?.id)} isLogged={isLogged} onGoldChange={refreshGold} isAdmin={isAdmin} myJogadorId={toNumber(jogadorId)} />
+      )}
 
       {!!loadError && (
         <div
           style={{
-            background: 'rgba(248,113,113,.08)',
-            border: '1px solid rgba(248,113,113,.3)',
-            borderRadius: 10,
+            background: 'color-mix(in srgb, var(--negative) 8%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--negative) 30%, transparent)',
+            borderRadius: 'var(--radius-md)',
             padding: '10px 14px',
             color: '#fda4af',
             fontFamily: "'Rajdhani',sans-serif",

@@ -7,7 +7,7 @@ interface Props {
   showGlow?: boolean
 }
 
-export function PlayerAvatar({ nome, imagem, color = '#c084fc', size = 40, online, showGlow = false }: Props) {
+export function PlayerAvatar({ nome, imagem, color = 'var(--brand)', size = 40, online, showGlow = false }: Props) {
   const initial = nome?.[0]?.toUpperCase() ?? '?'
   const borderSize = Math.max(2, size * 0.05)
   const indicatorSize = Math.max(8, size * 0.22)
@@ -22,8 +22,8 @@ export function PlayerAvatar({ nome, imagem, color = '#c084fc', size = 40, onlin
             width: size, height: size,
             borderRadius: '50%',
             objectFit: 'cover',
-            border: `${borderSize}px solid ${color}66`,
-            boxShadow: showGlow ? `0 0 ${size * 0.4}px ${color}44` : 'none',
+            border: `${borderSize}px solid color-mix(in srgb, ${color} 40%, transparent)`,
+            boxShadow: showGlow ? `0 0 ${size * 0.4}px color-mix(in srgb, ${color} 27%, transparent)` : 'none',
           }}
           onError={e => {
             const img = e.target as HTMLImageElement
@@ -38,13 +38,13 @@ export function PlayerAvatar({ nome, imagem, color = '#c084fc', size = 40, onlin
         <div style={{
           width: size, height: size,
           borderRadius: '50%',
-          background: `${color}22`,
-          border: `${borderSize}px solid ${color}66`,
+          background: `color-mix(in srgb, ${color} 13%, transparent)`,
+          border: `${borderSize}px solid color-mix(in srgb, ${color} 40%, transparent)`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontWeight: 900,
           fontSize: size * 0.4,
           color,
-          boxShadow: showGlow ? `0 0 ${size * 0.4}px ${color}44` : 'none',
+          boxShadow: showGlow ? `0 0 ${size * 0.4}px color-mix(in srgb, ${color} 27%, transparent)` : 'none',
         }}>
           {initial}
         </div>
@@ -58,9 +58,9 @@ export function PlayerAvatar({ nome, imagem, color = '#c084fc', size = 40, onlin
           width: indicatorSize,
           height: indicatorSize,
           borderRadius: '50%',
-          background: online ? '#4ade80' : 'rgba(255,255,255,0.2)',
-          border: `2px solid #09091a`,
-          boxShadow: online ? '0 0 6px #4ade80' : 'none',
+          background: online ? 'var(--positive)' : 'rgba(255,255,255,0.2)',
+          border: `2px solid var(--bg-void)`,
+          boxShadow: online ? '0 0 6px var(--positive)' : 'none',
         }} />
       )}
     </div>

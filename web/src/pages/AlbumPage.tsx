@@ -6,6 +6,7 @@ import * as api from '@/services/api'
 import AlbumCard from '@/components/album/AlbumCard'
 import DetailModal from '@/components/album/DetailModal'
 import PackOpeningModal from '@/components/album/PackOpeningModal'
+import { announceAchievement } from '@/components/t3'
 import { RARITY_STYLE, type Figurinha, type OpenedPackCard, type SlotView } from '@/components/album/types'
 import {
   FALLBACK_TOTAL,
@@ -76,6 +77,18 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
   const figurinhas = albumData?.figurinhas ?? []
   const total = albumData?.total ?? FALLBACK_TOTAL
   const obtidas = albumData?.obtidas ?? 0
+
+  // Conquista "Coleção X%" ao cruzar 50 / 75 / 90 / 100%
+  useEffect(() => {
+    if (!albumData || total <= 0) return
+    const pct = (obtidas / total) * 100
+    const KEY = 'mixawards:t3:colecao'
+    const last = Number(localStorage.getItem(KEY) || 0)
+    const hit = [100, 90, 75, 50].find((m) => pct >= m && last < m)
+    if (hit && last > 0) announceAchievement({ title: `Coleção ${hit}%`, desc: `${obtidas}/${total} figurinhas`, icon: '▣' })
+    const reached = [100, 90, 75, 50].find((m) => pct >= m) ?? 0
+    if (reached !== last) localStorage.setItem(KEY, String(Math.max(reached, 1)))
+  }, [albumData, obtidas, total])
   const packCount = albumData?.packCount ?? 0
 
   const acknowledgeNew = useCallback(
@@ -117,6 +130,15 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
       }
       setPackFxCards(openedCards)
       setPackFxOpen(true)
+      // Conquistas: carta Lendária ou superior inédita
+      const RANK = ['normal', 'epica', 'lendaria', 'mitica', 'god']
+      const top = openedCards
+        .filter((c) => !c.isDuplicate)
+        .sort((a, b) => RANK.indexOf(b.raridade) - RANK.indexOf(a.raridade))[0]
+      if (top && RANK.indexOf(top.raridade) >= 2) {
+        const label = { lendaria: 'Lendária', mitica: 'Mítica', god: 'GOD' }[top.raridade as 'lendaria']
+        window.setTimeout(() => announceAchievement({ title: `${label} encontrada!`, desc: top.nome, icon: '✦' }), 1600)
+      }
       setPendingReloadAfterFx(true)
       queryClient.setQueryData(albumQueryKey, (prev: typeof albumData) =>
         prev ? { ...prev, packCount: Math.max(0, prev.packCount - 1) } : prev
@@ -173,10 +195,11 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div
+        className="ma-hero ma-chamfer"
         style={{
-          background: 'linear-gradient(135deg,rgba(192,132,252,.1) 0%,rgba(129,140,248,.07) 100%)',
-          border: '1px solid rgba(192,132,252,.2)',
-          borderRadius: 18,
+          background: 'var(--bg-panel)',
+          border: '1px solid var(--line)',
+          borderRadius: 'var(--radius-lg)',
           padding: '24px 28px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -185,37 +208,20 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
           flexWrap: 'wrap',
         }}
       >
+        <div className="ma-hero__grid" />
+        <div className="ma-hero__vignette" />
         <div>
-          <div
-            style={{
-              fontSize: 11,
-              color: 'rgba(192,132,252,.7)',
-              letterSpacing: 3,
-              textTransform: 'uppercase',
-              marginBottom: 6,
-              fontFamily: "'Rajdhani',sans-serif",
-              fontWeight: 700,
-            }}
-          >
-            📋 Coleção
+          <div className="ma-eyebrow" style={{ marginBottom: 8 }}>
+            Coleção
           </div>
-          <h1
-            style={{
-              fontFamily: "'Orbitron',monospace",
-              fontSize: 'clamp(20px,3vw,24px)',
-              fontWeight: 900,
-              color: '#fff',
-              margin: 0,
-              letterSpacing: 2,
-            }}
-          >
-            MEU <span style={{ color: '#c084fc' }}>ÁLBUM</span>
+          <h1 className="ma-title" style={{ fontSize: 'clamp(20px,3vw,24px)', margin: 0, lineHeight: 1.1 }}>
+            MEU <span style={{ color: 'var(--brand)' }}>ÁLBUM</span>
           </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
             <div
               style={{
                 fontSize: 13,
-                color: 'rgba(255,255,255,.4)',
+                color: 'var(--ink-muted)',
                 fontFamily: "'Rajdhani',sans-serif",
               }}
             >
@@ -226,7 +232,7 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
                 height: 6,
                 width: 180,
                 background: 'rgba(255,255,255,.08)',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-xs)',
                 overflow: 'hidden',
               }}
             >
@@ -234,9 +240,9 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
                 style={{
                   height: '100%',
                   width: `${pct}%`,
-                  background: 'linear-gradient(90deg,#818cf8,#c084fc)',
-                  borderRadius: 3,
-                  boxShadow: '0 0 8px rgba(192,132,252,.5)',
+                  background: 'linear-gradient(90deg,#818cf8,var(--brand))',
+                  borderRadius: 'var(--radius-xs)',
+                  boxShadow: '0 0 8px color-mix(in srgb, var(--brand) 50%, transparent)',
                   transition: 'width 1s ease',
                 }}
               />
@@ -246,7 +252,7 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
                 fontFamily: "'Orbitron',monospace",
                 fontSize: 13,
                 fontWeight: 700,
-                color: '#c084fc',
+                color: 'var(--brand)',
               }}
             >
               {pct}%
@@ -258,17 +264,17 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
           {isLogged && (
             <div
               style={{
-                background: 'rgba(192,132,252,.1)',
-                border: '1px solid rgba(192,132,252,.25)',
-                borderRadius: 10,
+                background: 'color-mix(in srgb, var(--brand) 10%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)',
+                borderRadius: 'var(--radius-md)',
                 padding: '8px 16px',
                 textAlign: 'center',
               }}
             >
               <div
                 style={{
-                  fontSize: 10,
-                  color: 'rgba(192,132,252,.6)',
+                  fontSize: 11,
+                  color: 'color-mix(in srgb, var(--brand) 60%, transparent)',
                   letterSpacing: 1.5,
                   marginBottom: 2,
                   fontFamily: "'Rajdhani',sans-serif",
@@ -281,7 +287,7 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
                   fontFamily: "'Orbitron',monospace",
                   fontSize: 20,
                   fontWeight: 700,
-                  color: '#c084fc',
+                  color: 'var(--brand)',
                 }}
               >
                 {packCount}
@@ -293,7 +299,7 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
             <Btn
               onClick={openPack}
               disabled={opening || packFxOpen}
-              color='#c084fc'
+              color='var(--brand)'
               size='lg'
               className={ALBUM_ACTION_BTN_CLASS}
             >
@@ -302,7 +308,7 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
           ) : (
             <Btn
               onClick={() => setPage('shop')}
-              color='#f5c842'
+              color='var(--gold)'
               variant='outline'
               size='lg'
               className={ALBUM_ACTION_BTN_CLASS}
@@ -322,9 +328,9 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
-                background: `${v.color}0a`,
-                border: `1px solid ${v.color}22`,
-                borderRadius: 6,
+                background: `color-mix(in srgb, ${v.color} 4%, transparent)`,
+                border: `1px solid color-mix(in srgb, ${v.color} 13%, transparent)`,
+                borderRadius: 'var(--radius-sm)',
                 padding: '4px 10px',
               }}
             >
@@ -359,9 +365,9 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
             style={{
               width: 29,
               height: 29,
-              borderRadius: 9,
+              borderRadius: 'var(--radius-md)',
               cursor: page === 1 ? 'not-allowed' : 'pointer',
-              border: '1px solid rgba(255,255,255,.14)',
+              border: '1px solid var(--line-strong)',
               background: 'rgba(255,255,255,.04)',
               color: page === 1 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
               fontSize: 15,
@@ -380,9 +386,9 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
             style={{
               width: 29,
               height: 29,
-              borderRadius: 9,
+              borderRadius: 'var(--radius-md)',
               cursor: page === 1 ? 'not-allowed' : 'pointer',
-              border: '1px solid rgba(255,255,255,.14)',
+              border: '1px solid var(--line-strong)',
               background: 'rgba(255,255,255,.04)',
               color: page === 1 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
               fontSize: 15,
@@ -410,7 +416,7 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
                     style={{
                       width: 33,
                       height: 33,
-                      borderRadius: 9,
+                      borderRadius: 'var(--radius-md)',
                       cursor: 'pointer',
                       background:
                         page === p
@@ -436,9 +442,9 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
             style={{
               width: 29,
               height: 29,
-              borderRadius: 9,
+              borderRadius: 'var(--radius-md)',
               cursor: page === totalPages ? 'not-allowed' : 'pointer',
-              border: '1px solid rgba(255,255,255,.14)',
+              border: '1px solid var(--line-strong)',
               background: 'rgba(255,255,255,.04)',
               color: page === totalPages ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
               fontSize: 15,
@@ -457,9 +463,9 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
             style={{
               width: 29,
               height: 29,
-              borderRadius: 9,
+              borderRadius: 'var(--radius-md)',
               cursor: page === totalPages ? 'not-allowed' : 'pointer',
-              border: '1px solid rgba(255,255,255,.14)',
+              border: '1px solid var(--line-strong)',
               background: 'rgba(255,255,255,.04)',
               color: page === totalPages ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
               fontSize: 15,
@@ -478,7 +484,7 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
           style={{
             textAlign: 'center',
             padding: 60,
-            color: 'rgba(255,255,255,.3)',
+            color: 'var(--ink-muted)',
             fontFamily: "'Rajdhani',sans-serif",
           }}
         >
@@ -521,11 +527,11 @@ export default function AlbumPage({ setPage }: { setPage: (p: any) => void }) {
             bottom: 32,
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(192,132,252,.15)',
-            border: '1px solid #c084fc',
-            borderRadius: 10,
+            background: 'color-mix(in srgb, var(--brand) 15%, transparent)',
+            border: '1px solid var(--brand)',
+            borderRadius: 'var(--radius-md)',
             padding: '12px 24px',
-            color: '#c084fc',
+            color: 'var(--brand)',
             fontFamily: "'Rajdhani',sans-serif",
             fontWeight: 700,
             fontSize: 14,

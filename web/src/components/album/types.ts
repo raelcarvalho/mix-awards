@@ -26,33 +26,33 @@ export const RARITY_STYLE: Record<
   { color: string; label: string; glow: string; infoLabel: string }
 > = {
   normal: {
-    color: '#94a3b8',
+    color: 'var(--rarity-normal)',
     label: 'Normal',
-    glow: 'rgba(148,163,184,.2)',
+    glow: 'color-mix(in srgb, var(--rarity-normal) 20%, transparent)',
     infoLabel: 'Carta Normal',
   },
   epica: {
-    color: '#c084fc',
+    color: 'var(--rarity-epic)',
     label: 'Épica',
-    glow: 'rgba(192,132,252,.3)',
+    glow: 'color-mix(in srgb, var(--rarity-epic) 30%, transparent)',
     infoLabel: 'Carta Épica',
   },
   lendaria: {
-    color: '#f5c842',
+    color: 'var(--rarity-legendary)',
     label: 'Lendária',
-    glow: 'rgba(245,200,66,.35)',
+    glow: 'color-mix(in srgb, var(--rarity-legendary) 35%, transparent)',
     infoLabel: 'Carta Lendária',
   },
   mitica: {
-    color: '#fb923c',
+    color: 'var(--rarity-mythic)',
     label: 'Mítica',
-    glow: 'rgba(251,146,60,.35)',
+    glow: 'color-mix(in srgb, var(--rarity-mythic) 35%, transparent)',
     infoLabel: 'Carta Mítica',
   },
   god: {
-    color: '#56c1ff',
+    color: 'var(--rarity-god)',
     label: 'GOD',
-    glow: 'rgba(86,193,255,.5)',
+    glow: 'color-mix(in srgb, var(--rarity-god) 50%, transparent)',
     infoLabel: 'Carta God',
   },
 }

@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { Btn } from '@/components/ui/Card'
+import { XpBar } from '@/components/t3'
 import * as api from '@/api/api'
 
 type Page =
@@ -15,7 +16,6 @@ type Page =
   | 'shop'
   | 'importar'
   | 'copa-do-mundo'
-  | 'mix-awards'
   // | 'bet' // Mix Bet desativado
 
 interface Props {
@@ -41,7 +41,6 @@ const NAV: { id: Page; icon: string; label: string; adminOnly?: boolean; neon?: 
   // { id: 'bet', icon: '💰', label: 'Mix Bet', neon: true }, // Mix Bet desativado
   { id: 'album', icon: '📋', label: 'Álbum' },
   { id: 'copa-do-mundo', icon: '🏆', label: 'Copa do Mundo', neon: true },
-  { id: 'mix-awards', icon: '🔐', label: 'Mix Awards', neon: true, adminOnly: true },
   { id: 'shop', icon: '🛒', label: 'Shop' },
   { id: 'ranking', icon: '🥇', label: 'Ranking' },
   { id: 'confrontos', icon: '⚔️', label: 'Confrontos' },
@@ -61,7 +60,6 @@ const PAGE_TITLES: Record<Page, string> = {
   shop: 'Shop',
   importar: 'Importar Partida',
   'copa-do-mundo': 'Copa do Mundo',
-  'mix-awards': 'Mix Awards 2° Season',
   // bet: 'Mix Bet', // Mix Bet desativado
 }
 
@@ -75,7 +73,7 @@ function normalizeAvatarMedia(raw?: string | null): string | null {
 }
 
 export default function AppLayout({ page, setPage, onOpenPlayerDashboard, children }: Props) {
-  const { user, gold, isAdmin, isLogged, logout } = useAuth()
+  const { user, gold, isAdmin, isLogged, logout, level, levelPontos } = useAuth()
   const [collapsed, setCollapsed] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
   const [showRegister, setShowRegister] = useState(false)
@@ -260,8 +258,8 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
       style={{
         background: isCopaPage
           ? `url('/copa/background.png') center/cover no-repeat, #060d06`
-          : '#09091a',
-        color: '#fff',
+          : 'var(--bg-void)',
+        color: 'var(--ink)',
         fontFamily: "'Rajdhani', system-ui, sans-serif",
         transition: 'background 0.4s ease',
       }}
@@ -277,7 +275,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
             background:
               isCopaPage
                 ? 'radial-gradient(circle, rgba(255,223,0,0.08) 0%, rgba(0,156,59,0.035) 46%, transparent 74%)'
-                : 'radial-gradient(circle, rgba(192,132,252,0.04) 0%, transparent 70%)',
+                : 'radial-gradient(circle, color-mix(in srgb, var(--brand) 4%, transparent) 0%, transparent 70%)',
           }}
         />
         <div
@@ -290,7 +288,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
             background:
               isCopaPage
                 ? 'radial-gradient(circle, rgba(0,156,59,0.08) 0%, rgba(255,223,0,0.03) 50%, transparent 74%)'
-                : 'radial-gradient(circle, rgba(34,211,238,0.03) 0%, transparent 70%)',
+                : 'radial-gradient(circle, color-mix(in srgb, var(--ct-cyan) 3%, transparent) 0%, transparent 70%)',
           }}
         />
       </div>
@@ -310,8 +308,8 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
           width: isMobile ? 216 : sidebarWidth,
           background: isCopaPage
             ? 'linear-gradient(180deg, rgba(4,24,10,0.88) 0%, rgba(4,22,9,0.84) 54%, rgba(4,18,8,0.56) 78%, rgba(4,16,7,0.18) 100%)'
-            : 'linear-gradient(180deg, #0e0e1c 0%, #090912 100%)',
-          borderRight: 'none',
+            : 'var(--bg-panel)',
+          borderRight: isCopaPage ? 'none' : '1px solid var(--line)',
           backdropFilter: isCopaPage ? 'blur(16px)' : undefined,
           position: isMobile ? 'fixed' : 'relative',
           left: 0,
@@ -415,13 +413,13 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
               height: 38,
               background: isCopaPage
                 ? 'linear-gradient(135deg, rgba(0,156,59,0.22), rgba(255,223,0,0.2))'
-                : 'linear-gradient(135deg,rgba(192,132,252,0.22),rgba(129,140,248,0.18))',
+                : 'var(--bg-raised)',
               boxShadow: isCopaPage
                 ? '0 0 20px rgba(255,223,0,0.18), 0 0 28px rgba(0,156,59,0.14)'
-                : '0 0 20px rgba(192,132,252,0.3)',
+                : 'var(--glow-brand)',
               border: isCopaPage
                 ? '1px solid rgba(255,223,0,0.42)'
-                : '1px solid rgba(192,132,252,0.35)',
+                : '1px solid color-mix(in srgb, var(--brand) 35%, transparent)',
             }}
           >
             <img
@@ -444,7 +442,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                 MIX
                 <span
                   style={{
-                    color: isCopaPage ? '#ffdf00' : '#c084fc',
+                    color: isCopaPage ? '#ffdf00' : 'var(--brand)',
                     textShadow: isCopaPage ? '0 0 10px rgba(255,223,0,0.18)' : undefined,
                   }}
                 >
@@ -454,13 +452,13 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
               <div
                 className="font-rajdhani"
                 style={{
-                  fontSize: 9,
-                  color: isCopaPage ? 'rgba(198,255,154,0.58)' : 'rgba(192,132,252,0.5)',
+                  fontSize: 11,
+                  color: isCopaPage ? 'rgba(198,255,154,0.58)' : 'color-mix(in srgb, var(--brand) 50%, transparent)',
                   letterSpacing: 3,
                   marginTop: 2,
                 }}
               >
-                GAMING HUB
+                TEMPORADA 3
               </div>
             </div>
           )}
@@ -507,7 +505,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                     style={{
                       position: 'absolute',
                       inset: 0,
-                      borderRadius: 12,
+                      borderRadius: 'var(--radius-md)',
                       pointerEvents: 'none',
                       boxShadow: active
                         ? '0 0 0 1.5px #009c3b, 0 0 10px 2px rgba(0,156,59,.6), 0 0 22px 4px rgba(255,223,0,.25), inset 0 0 8px rgba(255,223,0,.08)'
@@ -550,8 +548,10 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                   setPage(item.id)
                   if (isMobile) setMobileNavOpen(false)
                 }}
-                className="flex items-center rounded-xl border-l-2 transition-all duration-200 overflow-hidden whitespace-nowrap w-full cursor-pointer"
+                aria-current={active ? 'page' : undefined}
+                className="ma-nav-item flex items-center overflow-hidden whitespace-nowrap w-full cursor-pointer"
                 style={{
+                  borderRadius: 'var(--radius-sm)',
                   padding: showLabel ? '10px 12px' : '10px 8px',
                   fontWeight: active ? 700 : 500,
                   fontSize: 14,
@@ -561,27 +561,21 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                   gap: showLabel ? 10 : 0,
                   textAlign: showLabel ? 'left' : 'center',
                   border: 'none',
-                  borderLeft: `2px solid ${
-                    active
-                      ? isCopaPage
-                        ? '#ffdf00'
-                        : '#c084fc'
-                      : 'transparent'
-                  }`,
+                  borderLeft: isCopaPage ? `2px solid ${active ? '#ffdf00' : 'transparent'}` : 'none',
                   background: active
                     ? isCopaPage
                       ? 'linear-gradient(90deg, rgba(96,155,20,0.36) 0%, rgba(67,106,18,0.28) 62%, rgba(33,64,12,0.26) 100%)'
-                      : 'rgba(192,132,252,0.15)'
+                      : 'color-mix(in srgb, var(--brand) 15%, transparent)'
                     : isCopaPage
                       ? 'linear-gradient(90deg, rgba(4,22,9,0.14) 0%, rgba(4,22,9,0.08) 100%)'
                       : 'transparent',
                   color: active
                     ? isCopaPage
                       ? '#ffdf00'
-                      : '#c084fc'
+                      : 'var(--brand)'
                     : isCopaPage
                       ? 'rgba(250,255,225,0.72)'
-                      : 'rgba(255,255,255,0.4)',
+                      : 'var(--ink-muted)',
                   boxShadow:
                     active && isCopaPage
                       ? '0 0 0 1px rgba(255,223,0,0.24), inset 0 0 18px rgba(255,223,0,0.08), 0 0 24px rgba(0,156,59,0.08)'
@@ -592,11 +586,9 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                     const el = e.currentTarget as HTMLElement
                     el.style.background = isCopaPage
                       ? 'linear-gradient(90deg, rgba(67,106,18,0.3) 0%, rgba(25,57,11,0.18) 100%)'
-                      : 'rgba(255,255,255,0.05)'
-                    el.style.color = isCopaPage ? '#fff6b0' : 'rgba(255,255,255,0.7)'
-                    el.style.borderLeftColor = isCopaPage
-                      ? 'rgba(255,223,0,0.55)'
-                      : 'rgba(192,132,252,0.45)'
+                      : 'var(--bg-raised)'
+                    el.style.color = isCopaPage ? '#fff6b0' : 'var(--ink)'
+                    if (isCopaPage) el.style.borderLeftColor = 'rgba(255,223,0,0.55)'
                   }
                 }}
                 onMouseLeave={(e) => {
@@ -605,8 +597,8 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                     el.style.background = isCopaPage
                       ? 'linear-gradient(90deg, rgba(4,22,9,0.14) 0%, rgba(4,22,9,0.08) 100%)'
                       : 'transparent'
-                    el.style.color = isCopaPage ? 'rgba(250,255,225,0.72)' : 'rgba(255,255,255,0.4)'
-                    el.style.borderLeftColor = 'transparent'
+                    el.style.color = isCopaPage ? 'rgba(250,255,225,0.72)' : 'var(--ink-muted)'
+                    if (isCopaPage) el.style.borderLeftColor = 'transparent'
                   }
                 }}
               >
@@ -644,23 +636,24 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
         <div style={{ marginTop: 'auto', padding: isMobile ? '0 10px 10px' : '0 10px 12px' }}>
           {(!collapsed || isMobile) && isLogged && (
             <div
-              className="rounded-xl p-3"
+              className="p-3"
               style={{
+                borderRadius: 'var(--radius-md)',
                 background: isCopaPage
                   ? 'linear-gradient(180deg, rgba(56,80,16,0.42) 0%, rgba(44,60,12,0.28) 100%)'
-                  : 'rgba(245,200,66,0.08)',
+                  : 'color-mix(in srgb, var(--gold) 8%, transparent)',
                 border: isCopaPage
                   ? '1px solid rgba(255,223,0,0.24)'
-                  : '1px solid rgba(245,200,66,0.2)',
+                  : '1px solid color-mix(in srgb, var(--gold) 20%, transparent)',
                 marginBottom: 8,
                 textAlign: 'center',
                 boxShadow: isCopaPage ? 'inset 0 0 18px rgba(255,223,0,0.06)' : undefined,
               }}
             >
               <div
-                className="text-xs tracking-widest mb-1 font-rajdhani font-bold"
+                className="ma-eyebrow ma-eyebrow--plain mb-1"
                 style={{
-                  color: isCopaPage ? 'rgba(255,239,171,0.84)' : 'rgba(245,200,66,0.7)',
+                  color: isCopaPage ? 'rgba(255,239,171,0.84)' : 'var(--ink-muted)',
                   letterSpacing: '0.15em',
                   textAlign: 'center',
                 }}
@@ -670,7 +663,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
               <div
                 className="font-orbitron font-bold text-xl"
                 style={{
-                  color: isCopaPage ? '#ffdf00' : '#f5c842',
+                  color: isCopaPage ? '#ffdf00' : 'var(--gold)',
                   textAlign: 'center',
                   textShadow: isCopaPage ? '0 0 12px rgba(255,223,0,0.18)' : undefined,
                 }}
@@ -698,7 +691,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                 el.style.color = isCopaPage ? '#fff4b1' : 'rgba(255,255,255,0.75)'
                 el.style.borderColor = isCopaPage
                   ? 'rgba(255,223,0,0.35)'
-                  : 'rgba(192,132,252,0.35)'
+                  : 'color-mix(in srgb, var(--brand) 35%, transparent)'
               }}
               onMouseLeave={(e) => {
                 const el = e.currentTarget as HTMLButtonElement
@@ -729,7 +722,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
               : '1px solid rgba(255,255,255,0.06)',
             background: isCopaPage
               ? 'linear-gradient(180deg, rgba(5,18,8,0.9) 0%, rgba(4,14,7,0.84) 100%)'
-              : 'rgba(9,9,18,0.92)',
+              : 'color-mix(in srgb, var(--bg-void) 92%, transparent)',
             backdropFilter: 'blur(24px)',
             boxShadow: isCopaPage ? 'inset 0 -8px 22px rgba(0,156,59,0.06)' : undefined,
           }}
@@ -741,7 +734,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                 className="w-9 h-9 rounded-lg cursor-pointer mr-1"
                 style={{
                   background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  border: '1px solid var(--line)',
                   color: 'rgba(255,255,255,0.8)',
                 }}
                 title="Abrir menu"
@@ -751,15 +744,15 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
             )}
             <span
               className="text-xs tracking-widest uppercase"
-              style={{ color: isCopaPage ? 'rgba(255,244,188,0.6)' : 'rgba(255,255,255,0.25)' }}
+              style={{ color: isCopaPage ? 'rgba(255,244,188,0.6)' : 'var(--ink-faint)', fontFamily: 'var(--font-display)', fontSize: 11 }}
             >
               MixAwards
             </span>
-            <span style={{ color: isCopaPage ? 'rgba(150,255,118,0.46)' : 'rgba(192,132,252,0.4)' }}>›</span>
+            <span style={{ color: isCopaPage ? 'rgba(150,255,118,0.46)' : 'color-mix(in srgb, var(--brand) 40%, transparent)' }}>›</span>
             <span
               className="text-xs font-bold tracking-wide uppercase font-rajdhani"
               style={{
-                color: isCopaPage ? '#ffdf00' : '#c084fc',
+                color: isCopaPage ? '#ffdf00' : 'var(--brand)',
                 textShadow: isCopaPage ? '0 0 10px rgba(255,223,0,0.14)' : undefined,
               }}
             >
@@ -773,10 +766,10 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                 className="flex items-center gap-2 rounded-lg px-3 py-1.5"
                 style={{
                   background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  border: '1px solid var(--line)',
                 }}
               >
-                <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: 12 }}>🔍</span>
+                <span style={{ color: 'var(--ink-muted)', fontSize: 12 }}>🔍</span>
                 <input
                   value={searchPlayer}
                   onFocus={() => {
@@ -806,7 +799,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                     background: 'transparent',
                     border: 'none',
                     outline: 'none',
-                    color: '#fff',
+                    color: 'var(--ink)',
                     fontSize: 12,
                     fontFamily: "'Rajdhani', sans-serif",
                   }}
@@ -822,8 +815,8 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                     width: 320,
                     maxHeight: 300,
                     overflowY: 'auto',
-                    borderRadius: 12,
-                    border: '1px solid rgba(192,132,252,.28)',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid color-mix(in srgb, var(--brand) 28%, transparent)',
                     background:
                       'linear-gradient(180deg, rgba(17,25,45,.98) 0%, rgba(10,16,31,.98) 100%)',
                     boxShadow:
@@ -836,7 +829,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                     <div
                       style={{
                         padding: '10px 10px',
-                        color: 'rgba(255,255,255,.55)',
+                        color: 'var(--ink-muted)',
                         fontFamily: "'Rajdhani',sans-serif",
                         fontSize: 13,
                         fontWeight: 700,
@@ -848,7 +841,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                     <div
                       style={{
                         padding: '10px 10px',
-                        color: 'rgba(255,255,255,.55)',
+                        color: 'var(--ink-muted)',
                         fontFamily: "'Rajdhani',sans-serif",
                         fontSize: 13,
                         fontWeight: 700,
@@ -870,8 +863,8 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                         }}
                         style={{
                           width: '100%',
-                          border: '1px solid rgba(255,255,255,.08)',
-                          borderRadius: 10,
+                          border: '1px solid var(--line)',
+                          borderRadius: 'var(--radius-md)',
                           background: 'rgba(255,255,255,.025)',
                           padding: '8px 9px',
                           display: 'flex',
@@ -891,7 +884,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                               height: 36,
                               borderRadius: '50%',
                               objectFit: 'cover',
-                              border: '1px solid rgba(255,255,255,.2)',
+                              border: '1px solid var(--line-strong)',
                               flexShrink: 0,
                             }}
                             onError={(e) => {
@@ -904,10 +897,10 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                               width: 36,
                               height: 36,
                               borderRadius: '50%',
-                              border: '1px solid rgba(255,255,255,.2)',
+                              border: '1px solid var(--line-strong)',
                               display: 'grid',
                               placeItems: 'center',
-                              color: '#fff',
+                              color: 'var(--ink)',
                               fontFamily: "'Orbitron',monospace",
                               fontSize: 12,
                               fontWeight: 700,
@@ -920,7 +913,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                         <div style={{ minWidth: 0 }}>
                           <div
                             style={{
-                              color: '#fff',
+                              color: 'var(--ink)',
                               fontFamily: "'Rajdhani',sans-serif",
                               fontWeight: 700,
                               fontSize: 15,
@@ -935,7 +928,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                           <div
                             style={{
                               marginTop: 2,
-                              color: 'rgba(255,255,255,.74)',
+                              color: 'var(--ink-muted)',
                               fontFamily: "'Rajdhani',sans-serif",
                               fontWeight: 700,
                               fontSize: 12,
@@ -951,19 +944,28 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
               )}
             </div>
 
+            {isLogged && !isMobile && (
+              <XpBar
+                level={level}
+                xp={level >= 15 ? 100 : levelPontos % 100}
+                xpToNext={100}
+                label={`Level ${level} · ${levelPontos} pts`}
+              />
+            )}
+
             <div
               className="font-orbitron font-bold tracking-wide"
-              style={{ fontSize: 12, color: '#c084fc' }}
+              style={{ fontSize: 12, color: 'var(--ink-muted)' }}
             >
               {time.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
             </div>
 
             <button
-              className="w-9 h-9 rounded-lg cursor-pointer"
+              className="w-9 h-9 cursor-pointer ma-btn ma-btn--icon"
               style={{
                 background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: 'rgba(255,255,255,0.7)',
+                border: '1px solid var(--line)',
+                color: 'var(--ink-muted)',
               }}
               title="Notificações"
             >
@@ -973,18 +975,18 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
             {isLogged ? (
               <button
                 onClick={logout}
-                className="w-9 h-9 rounded-lg cursor-pointer"
+                className="w-9 h-9 cursor-pointer ma-btn ma-btn--icon"
                 style={{
-                  background: 'rgba(248,113,113,0.08)',
-                  border: '1px solid rgba(248,113,113,0.35)',
-                  color: '#fda4af',
+                  background: 'color-mix(in srgb, var(--negative) 8%, transparent)',
+                  border: '1px solid color-mix(in srgb, var(--negative) 35%, transparent)',
+                  color: 'var(--negative)',
                 }}
                 title="Sair"
               >
                 ↩
               </button>
             ) : (
-              <Btn onClick={() => setShowLogin(true)} color="#c084fc" size="sm">
+              <Btn onClick={() => setShowLogin(true)} color="var(--brand)" size="sm">
                 ENTRAR
               </Btn>
             )}
@@ -995,11 +997,11 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                 className="w-9 h-9 rounded-full flex items-center justify-center font-black text-sm cursor-pointer"
                 style={{
                   background: isLogged
-                    ? 'linear-gradient(135deg,#c084fc,#818cf8)'
+                    ? 'linear-gradient(135deg,var(--brand-deep),var(--brand))'
                     : 'rgba(255,255,255,0.08)',
-                  border: '2px solid rgba(192,132,252,0.4)',
-                  boxShadow: isLogged ? '0 0 14px rgba(192,132,252,0.35)' : 'none',
-                  color: '#fff',
+                  border: '2px solid color-mix(in srgb, var(--brand) 40%, transparent)',
+                  boxShadow: isLogged ? '0 0 14px color-mix(in srgb, var(--brand) 35%, transparent)' : 'none',
+                  color: 'var(--ink)',
                 }}
                 title="Abrir menu do perfil"
               >
@@ -1032,8 +1034,8 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                     top: 'calc(100% + 10px)',
                     width: 220,
                     background: 'rgba(10,12,22,0.96)',
-                    border: '1px solid rgba(192,132,252,0.2)',
-                    borderRadius: 12,
+                    border: '1px solid color-mix(in srgb, var(--brand) 20%, transparent)',
+                    borderRadius: 'var(--radius-md)',
                     boxShadow: '0 12px 30px rgba(0,0,0,0.5)',
                     padding: 8,
                     zIndex: 80,
@@ -1042,7 +1044,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                   <div
                     style={{
                       padding: '8px 10px 10px',
-                      borderBottom: '1px solid rgba(255,255,255,0.08)',
+                      borderBottom: '1px solid var(--line)',
                       marginBottom: 8,
                     }}
                   >
@@ -1051,15 +1053,15 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                         fontFamily: "'Rajdhani',sans-serif",
                         fontSize: 13,
                         fontWeight: 700,
-                        color: '#fff',
+                        color: 'var(--ink)',
                       }}
                     >
                       {user?.nome || 'Visitante'}
                     </div>
                     <div
                       style={{
-                        fontSize: 10,
-                        color: 'rgba(255,255,255,0.45)',
+                        fontSize: 11,
+                        color: 'var(--ink-muted)',
                         marginTop: 2,
                       }}
                     >
@@ -1078,7 +1080,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                       background: 'transparent',
                       border: 'none',
                       color: 'rgba(255,255,255,0.85)',
-                      borderRadius: 8,
+                      borderRadius: 'var(--radius-sm)',
                       padding: '8px 10px',
                       fontSize: 13,
                       fontFamily: "'Rajdhani',sans-serif",
@@ -1106,10 +1108,10 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                       style={{
                         width: '100%',
                         textAlign: 'left',
-                        background: steamLinked ? 'rgba(74,222,128,0.1)' : 'transparent',
+                        background: steamLinked ? 'color-mix(in srgb, var(--positive) 10%, transparent)' : 'transparent',
                         border: 'none',
                         color: steamLinked ? '#86efac' : '#7dd3fc',
-                        borderRadius: 8,
+                        borderRadius: 'var(--radius-sm)',
                         padding: '8px 10px',
                         fontSize: 13,
                         fontFamily: "'Rajdhani',sans-serif",
@@ -1118,7 +1120,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                       onMouseEnter={(e) => {
                         if (steamLinked) return
                         ;(e.currentTarget as HTMLButtonElement).style.background =
-                          'rgba(34,211,238,0.12)'
+                          'color-mix(in srgb, var(--ct-cyan) 12%, transparent)'
                       }}
                       onMouseLeave={(e) => {
                         if (steamLinked) return
@@ -1141,8 +1143,8 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                         textAlign: 'left',
                         background: 'transparent',
                         border: 'none',
-                        color: '#fda4af',
-                        borderRadius: 8,
+                        color: 'var(--negative)',
+                        borderRadius: 'var(--radius-sm)',
                         padding: '8px 10px',
                         fontSize: 13,
                         fontFamily: "'Rajdhani',sans-serif",
@@ -1150,7 +1152,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                       }}
                       onMouseEnter={(e) => {
                         ;(e.currentTarget as HTMLButtonElement).style.background =
-                          'rgba(248,113,113,0.1)'
+                          'color-mix(in srgb, var(--negative) 10%, transparent)'
                       }}
                       onMouseLeave={(e) => {
                         ;(e.currentTarget as HTMLButtonElement).style.background =
@@ -1170,8 +1172,8 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                         textAlign: 'left',
                         background: 'transparent',
                         border: 'none',
-                        color: '#c084fc',
-                        borderRadius: 8,
+                        color: 'var(--brand)',
+                        borderRadius: 'var(--radius-sm)',
                         padding: '8px 10px',
                         fontSize: 13,
                         fontFamily: "'Rajdhani',sans-serif",
@@ -1179,7 +1181,7 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
                       }}
                       onMouseEnter={(e) => {
                         ;(e.currentTarget as HTMLButtonElement).style.background =
-                          'rgba(192,132,252,0.12)'
+                          'color-mix(in srgb, var(--brand) 12%, transparent)'
                       }}
                       onMouseLeave={(e) => {
                         ;(e.currentTarget as HTMLButtonElement).style.background =
@@ -1203,13 +1205,13 @@ export default function AppLayout({ page, setPage, onOpenPlayerDashboard, childr
 
           <div
             className="mt-7 pt-4 flex items-center justify-center"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}
+            style={{ borderTop: '1px solid var(--line)' }}
           >
             <span
               className="text-xs font-rajdhani tracking-wide text-center"
-              style={{ color: 'rgba(255,255,255,0.13)', width: '100%' }}
+              style={{ color: 'var(--ink-faint)', width: '100%' }}
             >
-              MIX AWARDS © 2025 — mixawards.com.br
+              MIX AWARDS © 2026 · Temporada 3 — mixawards.com.br
             </span>
           </div>
         </main>
@@ -1285,7 +1287,7 @@ function LoginModal({
           width: 'min(94vw, 470px)',
           margin: '12px',
           padding: '22px 18px 18px',
-          borderRadius: 16,
+          borderRadius: 'var(--radius-lg)',
           background:
             'linear-gradient(180deg, rgba(18,27,48,.96) 0%, rgba(13,21,39,.96) 100%)',
           border: '1px solid rgba(116,174,255,.34)',
@@ -1302,7 +1304,7 @@ function LoginModal({
             right: 12,
             width: 40,
             height: 40,
-            borderRadius: 12,
+            borderRadius: 'var(--radius-md)',
             border: '1px solid rgba(167,139,250,.42)',
             background:
               'linear-gradient(135deg, rgba(26,36,60,.95) 0%, rgba(15,24,43,.95) 100%)',
@@ -1314,7 +1316,7 @@ function LoginModal({
             alignItems: 'center',
             justifyContent: 'center',
             boxShadow:
-              '0 10px 24px rgba(0,0,0,.35), inset 0 0 0 1px rgba(34,211,238,.16)',
+              '0 10px 24px rgba(0,0,0,.35), inset 0 0 0 1px color-mix(in srgb, var(--ct-cyan) 16%, transparent)',
             flexShrink: 0,
           }}
         >
@@ -1325,11 +1327,11 @@ function LoginModal({
           className="font-orbitron font-bold text-white"
           style={{ fontSize: 18, letterSpacing: 2, paddingLeft: 5, marginBottom: 2 }}
         >
-          MIX<span style={{ color: '#c084fc' }}>AWARDS</span>
+          MIX<span style={{ color: 'var(--brand)' }}>AWARDS</span>
         </div>
         <p
           className="text-xs font-rajdhani mb-6"
-          style={{ color: 'rgba(255,255,255,0.35)', paddingLeft: 5 }}
+          style={{ color: 'var(--ink-muted)', paddingLeft: 5 }}
         >
         </p>
 
@@ -1341,7 +1343,7 @@ function LoginModal({
             <label key={f.label} className="flex flex-col gap-1.5">
               <span
                 className="text-xs tracking-widest font-rajdhani font-bold"
-                style={{ color: 'rgba(255,255,255,0.4)', paddingLeft: 5 }}
+                style={{ color: 'var(--ink-muted)', paddingLeft: 5 }}
               >
                 {f.label}
               </span>
@@ -1355,11 +1357,11 @@ function LoginModal({
                   background: 'rgba(255,255,255,0.05)',
                   borderWidth: 1,
                   borderStyle: 'solid',
-                  borderColor: 'rgba(255,255,255,0.12)',
+                  borderColor: 'var(--line-strong)',
                   paddingLeft: 8,
                 }}
                 onFocus={(e) => {
-                  ;(e.target as HTMLInputElement).style.borderColor = 'rgba(192,132,252,0.6)'
+                  ;(e.target as HTMLInputElement).style.borderColor = 'color-mix(in srgb, var(--brand) 60%, transparent)'
                 }}
                 onBlur={(e) => {
                   ;(e.target as HTMLInputElement).style.borderColor = 'rgba(255,255,255,0.12)'
@@ -1368,12 +1370,12 @@ function LoginModal({
             </label>
           ))}
 
-          {error && <p className="text-xs font-rajdhani" style={{ color: '#f87171' }}>{error}</p>}
+          {error && <p className="text-xs font-rajdhani" style={{ color: 'var(--negative)' }}>{error}</p>}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <Btn
               type="submit"
               disabled={loading || steamLoading}
-              color="#c084fc"
+              color="var(--brand)"
               fullWidth
               size="lg"
               className="py-3.5"
@@ -1384,7 +1386,7 @@ function LoginModal({
               type="button"
               onClick={onOpenRegister}
               disabled={loading || steamLoading}
-              color="#22d3ee"
+              color="var(--ct-cyan)"
               fullWidth
               size="lg"
               className="py-3.5"
@@ -1480,7 +1482,7 @@ function RegisterModal({
           width: 'min(95vw, 540px)',
           margin: '12px',
           padding: '22px 18px 18px',
-          borderRadius: 16,
+          borderRadius: 'var(--radius-lg)',
           background:
             'linear-gradient(180deg, rgba(18,27,48,.96) 0%, rgba(13,21,39,.96) 100%)',
           border: '1px solid rgba(116,174,255,.34)',
@@ -1497,7 +1499,7 @@ function RegisterModal({
             right: 12,
             width: 40,
             height: 40,
-            borderRadius: 12,
+            borderRadius: 'var(--radius-md)',
             border: '1px solid rgba(167,139,250,.42)',
             background:
               'linear-gradient(135deg, rgba(26,36,60,.95) 0%, rgba(15,24,43,.95) 100%)',
@@ -1509,7 +1511,7 @@ function RegisterModal({
             alignItems: 'center',
             justifyContent: 'center',
             boxShadow:
-              '0 10px 24px rgba(0,0,0,.35), inset 0 0 0 1px rgba(34,211,238,.16)',
+              '0 10px 24px rgba(0,0,0,.35), inset 0 0 0 1px color-mix(in srgb, var(--ct-cyan) 16%, transparent)',
             flexShrink: 0,
           }}
         >
@@ -1527,7 +1529,7 @@ function RegisterModal({
           <label className="flex flex-col gap-1.5">
             <span
               className="text-xs tracking-widest font-rajdhani font-bold"
-              style={{ color: 'rgba(255,255,255,0.72)', paddingLeft: 2 }}
+              style={{ color: 'var(--ink-muted)', paddingLeft: 2 }}
             >
               Nome
             </span>
@@ -1539,7 +1541,7 @@ function RegisterModal({
               className="rounded-xl px-3.5 py-2.5 text-sm font-rajdhani text-white outline-none w-full"
               style={{
                 background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.12)',
+                border: '1px solid var(--line-strong)',
                 paddingLeft: 8,
               }}
             />
@@ -1548,7 +1550,7 @@ function RegisterModal({
           <label className="flex flex-col gap-1.5">
             <span
               className="text-xs tracking-widest font-rajdhani font-bold"
-              style={{ color: 'rgba(255,255,255,0.72)', paddingLeft: 2 }}
+              style={{ color: 'var(--ink-muted)', paddingLeft: 2 }}
             >
               E-mail
             </span>
@@ -1561,7 +1563,7 @@ function RegisterModal({
               className="rounded-xl px-3.5 py-2.5 text-sm font-rajdhani text-white outline-none w-full"
               style={{
                 background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.12)',
+                border: '1px solid var(--line-strong)',
                 paddingLeft: 8,
               }}
             />
@@ -1571,7 +1573,7 @@ function RegisterModal({
             <label className="flex flex-col gap-1.5">
               <span
                 className="text-xs tracking-widest font-rajdhani font-bold"
-                style={{ color: 'rgba(255,255,255,0.72)', paddingLeft: 2 }}
+                style={{ color: 'var(--ink-muted)', paddingLeft: 2 }}
               >
                 Senha
               </span>
@@ -1584,7 +1586,7 @@ function RegisterModal({
                 className="rounded-xl px-3.5 py-2.5 text-sm font-rajdhani text-white outline-none w-full"
                 style={{
                   background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.12)',
+                  border: '1px solid var(--line-strong)',
                   paddingLeft: 8,
                 }}
               />
@@ -1593,7 +1595,7 @@ function RegisterModal({
             <label className="flex flex-col gap-1.5">
               <span
                 className="text-xs tracking-widest font-rajdhani font-bold"
-                style={{ color: 'rgba(255,255,255,0.72)', paddingLeft: 2 }}
+                style={{ color: 'var(--ink-muted)', paddingLeft: 2 }}
               >
                 Confirmar senha
               </span>
@@ -1606,7 +1608,7 @@ function RegisterModal({
                 className="rounded-xl px-3.5 py-2.5 text-sm font-rajdhani text-white outline-none w-full"
                 style={{
                   background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.12)',
+                  border: '1px solid var(--line-strong)',
                   paddingLeft: 8,
                 }}
               />
@@ -1616,7 +1618,7 @@ function RegisterModal({
           <label className="flex flex-col gap-1.5">
             <span
               className="text-xs tracking-widest font-rajdhani font-bold"
-              style={{ color: 'rgba(255,255,255,0.72)', paddingLeft: 2 }}
+              style={{ color: 'var(--ink-muted)', paddingLeft: 2 }}
             >
               Seu nick GC
             </span>
@@ -1628,13 +1630,13 @@ function RegisterModal({
               className="rounded-xl px-3.5 py-2.5 text-sm font-rajdhani text-white outline-none w-full"
               style={{
                 background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.12)',
+                border: '1px solid var(--line-strong)',
                 paddingLeft: 8,
               }}
             />
             <span
               style={{
-                color: 'rgba(255,255,255,0.62)',
+                color: 'var(--ink-muted)',
                 fontFamily: "'Rajdhani',sans-serif",
                 fontSize: 14,
                 fontWeight: 700,
@@ -1646,12 +1648,12 @@ function RegisterModal({
           </label>
 
           {error && (
-            <p className="text-xs font-rajdhani" style={{ color: '#f87171', marginTop: 2 }}>
+            <p className="text-xs font-rajdhani" style={{ color: 'var(--negative)', marginTop: 2 }}>
               {error}
             </p>
           )}
           {success && (
-            <p className="text-xs font-rajdhani" style={{ color: '#4ade80', marginTop: 2 }}>
+            <p className="text-xs font-rajdhani" style={{ color: 'var(--positive)', marginTop: 2 }}>
               {success}
             </p>
           )}

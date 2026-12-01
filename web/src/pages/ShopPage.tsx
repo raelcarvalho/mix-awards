@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Card, Btn } from '@/components/ui/Card'
 import { useAuth } from '@/hooks/useAuth'
+import { ShopT3 } from '@/components/shop/ShopT3'
 import * as api from '@/services/api'
 
 const PRICE_PACOTE = 20
@@ -18,11 +19,11 @@ function Toast({ msg, type }: { msg: string; type: 'ok' | 'err' | '' }) {
         left: '50%',
         transform: 'translateX(-50%)',
         background:
-          type === 'ok' ? 'rgba(74,222,128,.15)' : 'rgba(248,113,113,.15)',
-        border: `1px solid ${type === 'ok' ? '#4ade80' : '#f87171'}`,
-        borderRadius: 10,
+          type === 'ok' ? 'color-mix(in srgb, var(--positive) 15%, transparent)' : 'color-mix(in srgb, var(--negative) 15%, transparent)',
+        border: `1px solid ${type === 'ok' ? 'var(--positive)' : 'var(--negative)'}`,
+        borderRadius: 'var(--radius-md)',
         padding: '12px 24px',
-        color: type === 'ok' ? '#4ade80' : '#f87171',
+        color: type === 'ok' ? 'var(--positive)' : 'var(--negative)',
         fontFamily: "'Rajdhani',sans-serif",
         fontWeight: 700,
         fontSize: 14,
@@ -30,7 +31,7 @@ function Toast({ msg, type }: { msg: string; type: 'ok' | 'err' | '' }) {
         zIndex: 200,
         backdropFilter: 'blur(12px)',
         boxShadow: `0 0 24px ${
-          type === 'ok' ? 'rgba(74,222,128,.2)' : 'rgba(248,113,113,.2)'
+          type === 'ok' ? 'color-mix(in srgb, var(--positive) 20%, transparent)' : 'color-mix(in srgb, var(--negative) 20%, transparent)'
         }`,
       }}
     >
@@ -91,8 +92,8 @@ function BuyModal({
           position: 'relative',
           width: 'min(92vw,420px)',
           background: '#11182a',
-          border: '1px solid rgba(192,132,252,.25)',
-          borderRadius: 18,
+          border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)',
+          borderRadius: 'var(--radius-lg)',
           padding: '28px 26px',
           boxShadow: '0 20px 60px rgba(0,0,0,.5)',
         }}
@@ -105,7 +106,7 @@ function BuyModal({
             right: 14,
             background: 'transparent',
             border: 'none',
-            color: 'rgba(255,255,255,.4)',
+            color: 'var(--ink-muted)',
             fontSize: 20,
             cursor: 'pointer',
           }}
@@ -118,7 +119,7 @@ function BuyModal({
             fontFamily: "'Orbitron',monospace",
             fontSize: 15,
             fontWeight: 700,
-            color: '#fff',
+            color: 'var(--ink)',
             letterSpacing: 2,
             marginBottom: 4,
           }}
@@ -128,7 +129,7 @@ function BuyModal({
         <div
           style={{
             fontSize: 12,
-            color: 'rgba(255,255,255,.3)',
+            color: 'var(--ink-muted)',
             marginBottom: 24,
             fontFamily: "'Rajdhani',sans-serif",
           }}
@@ -150,10 +151,10 @@ function BuyModal({
             style={{
               width: 44,
               height: 44,
-              borderRadius: 8,
+              borderRadius: 'var(--radius-sm)',
               background: 'rgba(255,255,255,.06)',
-              border: '1px solid rgba(255,255,255,.12)',
-              color: '#fff',
+              border: '1px solid var(--line-strong)',
+              color: 'var(--ink)',
               fontSize: 22,
               cursor: 'pointer',
               display: 'flex',
@@ -168,7 +169,7 @@ function BuyModal({
               fontFamily: "'Orbitron',monospace",
               fontSize: 32,
               fontWeight: 900,
-              color: '#fff',
+              color: 'var(--ink)',
               minWidth: 60,
               textAlign: 'center',
             }}
@@ -180,10 +181,10 @@ function BuyModal({
             style={{
               width: 44,
               height: 44,
-              borderRadius: 8,
+              borderRadius: 'var(--radius-sm)',
               background: 'rgba(255,255,255,.06)',
-              border: '1px solid rgba(255,255,255,.12)',
-              color: '#fff',
+              border: '1px solid var(--line-strong)',
+              color: 'var(--ink)',
               fontSize: 22,
               cursor: 'pointer',
               display: 'flex',
@@ -209,13 +210,13 @@ function BuyModal({
               onClick={() => setQty(n)}
               style={{
                 background:
-                  qty === n ? 'rgba(192,132,252,.2)' : 'rgba(255,255,255,.05)',
+                  qty === n ? 'color-mix(in srgb, var(--brand) 20%, transparent)' : 'rgba(255,255,255,.05)',
                 border: `1px solid ${
-                  qty === n ? '#c084fc' : 'rgba(255,255,255,.1)'
+                  qty === n ? 'var(--brand)' : 'rgba(255,255,255,.1)'
                 }`,
-                borderRadius: 7,
+                borderRadius: 'var(--radius-sm)',
                 padding: '7px 16px',
-                color: qty === n ? '#c084fc' : 'rgba(255,255,255,.4)',
+                color: qty === n ? 'var(--brand)' : 'rgba(255,255,255,.4)',
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -230,8 +231,8 @@ function BuyModal({
         <div
           style={{
             background: 'rgba(0,0,0,.25)',
-            border: '1px solid rgba(255,255,255,.08)',
-            borderRadius: 10,
+            border: '1px solid var(--line)',
+            borderRadius: 'var(--radius-md)',
             padding: '14px 16px',
             marginBottom: 20,
           }}
@@ -240,22 +241,22 @@ function BuyModal({
             {
               label: 'Preço unitário',
               value: `${PRICE_PACOTE} gold`,
-              color: 'rgba(255,255,255,.6)',
+              color: 'var(--ink-muted)',
             },
             {
               label: 'Seu saldo',
               value: `${gold.toLocaleString('pt-BR')} gold`,
-              color: 'rgba(255,255,255,.6)',
+              color: 'var(--ink-muted)',
             },
             {
               label: 'Total',
               value: `${total.toLocaleString('pt-BR')} gold`,
-              color: '#f5c842',
+              color: 'var(--gold)',
             },
             {
               label: diff >= 0 ? 'Vai sobrar' : 'Faltam',
               value: `${Math.abs(diff).toLocaleString('pt-BR')} gold`,
-              color: diff >= 0 ? '#4ade80' : '#f87171',
+              color: diff >= 0 ? 'var(--positive)' : 'var(--negative)',
             },
           ].map((row) => (
             <div
@@ -268,7 +269,7 @@ function BuyModal({
                 fontFamily: "'Rajdhani',sans-serif",
               }}
             >
-              <span style={{ color: 'rgba(255,255,255,.4)' }}>{row.label}</span>
+              <span style={{ color: 'var(--ink-muted)' }}>{row.label}</span>
               <span style={{ fontWeight: 700, color: row.color }}>{row.value}</span>
             </div>
           ))}
@@ -280,10 +281,10 @@ function BuyModal({
           style={{
             width: '100%',
             background: canBuy
-              ? 'linear-gradient(135deg,#c084fc,#818cf8)'
+              ? 'linear-gradient(135deg,var(--brand),#818cf8)'
               : 'rgba(255,255,255,.06)',
             border: 'none',
-            borderRadius: 9,
+            borderRadius: 'var(--radius-md)',
             padding: '14px',
             color: canBuy ? '#fff' : 'rgba(255,255,255,.2)',
             fontWeight: 700,
@@ -349,16 +350,16 @@ function Pack3DCard({
         style={{
           width: 200,
           height: 270,
-          borderRadius: 16,
-          background: `linear-gradient(135deg, ${accent}22, ${accent}0a)`,
-          border: `1px solid ${accent}44`,
+          borderRadius: 'var(--radius-lg)',
+          background: `linear-gradient(135deg, color-mix(in srgb, ${accent} 13%, transparent), color-mix(in srgb, ${accent} 4%, transparent))`,
+          border: `1px solid color-mix(in srgb, ${accent} 27%, transparent)`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           position: 'relative',
           overflow: 'hidden',
           transition: 'transform .35s ease',
-          boxShadow: `0 8px 32px ${accent}22`,
+          boxShadow: `0 8px 32px color-mix(in srgb, ${accent} 13%, transparent)`,
           cursor: backSrc ? 'pointer' : 'default',
         }}
       >
@@ -399,12 +400,12 @@ function Pack3DCard({
             top: 10,
             right: 10,
             padding: '2px 6px',
-            borderRadius: 6,
-            fontSize: 8,
+            borderRadius: 'var(--radius-sm)',
+            fontSize: 11,
             letterSpacing: 1,
             fontWeight: 700,
             color: accent,
-            border: `1px solid ${accent}55`,
+            border: `1px solid color-mix(in srgb, ${accent} 33%, transparent)`,
             background: 'rgba(0,0,0,.35)',
             fontFamily: "'Rajdhani',sans-serif",
           }}
@@ -421,7 +422,7 @@ function Pack3DCard({
             textAlign: 'center',
             fontFamily: "'Rajdhani',sans-serif",
             fontWeight: 700,
-            fontSize: 10,
+            fontSize: 11,
             color: accent,
             letterSpacing: 2,
           }}
@@ -434,7 +435,7 @@ function Pack3DCard({
 }
 
 export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
-  const { gold, refreshGold, isLogged } = useAuth()
+  const { gold, refreshGold, isLogged, user } = useAuth()
   const queryClient = useQueryClient()
   const [buyModalOpen, setBuyModalOpen] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' | '' }>({
@@ -475,11 +476,11 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div
+        className="ma-hero ma-chamfer"
         style={{
-          background:
-            'linear-gradient(135deg,rgba(245,200,66,.1) 0%,rgba(192,132,252,.07) 100%)',
-          border: '1px solid rgba(245,200,66,.2)',
-          borderRadius: 18,
+          background: 'var(--bg-panel)',
+          border: '1px solid var(--line)',
+          borderRadius: 'var(--radius-lg)',
           padding: '18px 22px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -488,36 +489,19 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
           gap: 12,
         }}
       >
+        <div className="ma-hero__grid" />
+        <div className="ma-hero__vignette" />
         <div>
-          <div
-            style={{
-              fontSize: 11,
-              color: 'rgba(245,200,66,.7)',
-              letterSpacing: 3,
-              textTransform: 'uppercase',
-              marginBottom: 6,
-              fontFamily: "'Rajdhani',sans-serif",
-              fontWeight: 700,
-            }}
-          >
-            🛒 Loja
+          <div className="ma-eyebrow" style={{ marginBottom: 8 }}>
+            Loja
           </div>
-          <h1
-            style={{
-              fontFamily: "'Orbitron',monospace",
-              fontSize: 21,
-              fontWeight: 900,
-              color: '#fff',
-              margin: 0,
-              letterSpacing: 2,
-            }}
-          >
-            MIX <span style={{ color: '#f5c842' }}>SHOP</span>
+          <h1 className="ma-title ma-title--gold" style={{ fontSize: 21, margin: 0, lineHeight: 1.1 }}>
+            MIX <span style={{ color: 'var(--gold)' }}>SHOP</span>
           </h1>
           <div
             style={{
               fontSize: 13,
-              color: 'rgba(255,255,255,.4)',
+              color: 'var(--ink-muted)',
               marginTop: 4,
               fontFamily: "'Rajdhani',sans-serif",
             }}
@@ -528,9 +512,9 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
 
         <div
           style={{
-            background: 'rgba(245,200,66,.1)',
-            border: '1px solid rgba(245,200,66,.3)',
-            borderRadius: 12,
+            background: 'color-mix(in srgb, var(--gold) 10%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--gold) 30%, transparent)',
+            borderRadius: 'var(--radius-md)',
             padding: '9px 14px',
             textAlign: 'center',
             minWidth: 116,
@@ -538,8 +522,8 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
         >
           <div
             style={{
-              fontSize: 9,
-              color: 'rgba(245,200,66,.6)',
+              fontSize: 11,
+              color: 'color-mix(in srgb, var(--gold) 60%, transparent)',
               letterSpacing: 1.6,
               marginBottom: 3,
               fontFamily: "'Rajdhani',sans-serif",
@@ -553,15 +537,15 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
               fontFamily: "'Orbitron',monospace",
               fontSize: 20,
               fontWeight: 700,
-              color: '#f5c842',
+              color: 'var(--gold)',
             }}
           >
             {gold.toLocaleString('pt-BR')}
           </div>
           <div
             style={{
-              fontSize: 10,
-              color: 'rgba(245,200,66,.82)',
+              fontSize: 11,
+              color: 'color-mix(in srgb, var(--gold) 82%, transparent)',
               fontFamily: "'Rajdhani',sans-serif",
               fontWeight: 700,
               letterSpacing: 0.8,
@@ -576,9 +560,9 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
         <div className='grid grid-cols-1 gap-3.5'>
           <div
             style={{
-              background: 'rgba(192,132,252,.08)',
-              border: '1px solid rgba(192,132,252,.22)',
-              borderRadius: 14,
+              background: 'color-mix(in srgb, var(--brand) 8%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--brand) 22%, transparent)',
+              borderRadius: 'var(--radius-lg)',
               padding: '16px 20px',
               display: 'flex',
               alignItems: 'center',
@@ -593,8 +577,8 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                   width: 40,
                   height: 40,
                   objectFit: 'contain',
-                  borderRadius: 8,
-                  border: '1px solid rgba(192,132,252,.35)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid color-mix(in srgb, var(--brand) 35%, transparent)',
                   background: 'rgba(255,255,255,.04)',
                   padding: 3,
                 }}
@@ -602,8 +586,8 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
               <div>
                 <div
                   style={{
-                    fontSize: 10,
-                    color: 'rgba(255,255,255,.35)',
+                    fontSize: 11,
+                    color: 'var(--ink-muted)',
                     letterSpacing: 1.5,
                     fontFamily: "'Rajdhani',sans-serif",
                     fontWeight: 700,
@@ -617,7 +601,7 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                     fontFamily: "'Orbitron',monospace",
                     fontSize: 24,
                     fontWeight: 700,
-                    color: '#c084fc',
+                    color: 'var(--brand)',
                   }}
                 >
                   {loading ? '—' : pacotesFechados}
@@ -626,7 +610,7 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
             </div>
             <Btn
               onClick={() => setPage('album')}
-              color='#c084fc'
+              color='var(--brand)'
               size='lg'
               variant='outline'
               className='!text-sm sm:!text-[15px] min-h-[42px] sm:min-h-[46px] !px-4 sm:!px-5'
@@ -637,24 +621,30 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
         </div>
       )}
 
+      <ShopT3
+        playerName={String((user as any)?.nome || 'Jogador')}
+        avatarUrl={(user as any)?.imagem || (user as any)?.jogador_imagem || null}
+        isLogged={isLogged}
+        onGoldChange={refreshGold}
+        packsSlot={
       <Card
         title='Pacote de Figurinhas'
         titleStyle={{ paddingLeft: 5, marginTop: 2 }}
-        badgeColor='#c084fc'
+        badgeColor='var(--brand)'
       >
         <div className='grid grid-cols-1 xl:grid-cols-[220px_minmax(0,1fr)] gap-5 items-start'>
           <Pack3DCard
             frontSrc='/uploads/figurinhas/pacote.png'
             backSrc='/uploads/figurinhas/pacote_verso.png'
             label='Pacote de Figurinhas'
-            accent='#c084fc'
+            accent='var(--brand)'
             fallbackIcon='📦'
           />
           <div>
             <p
               style={{
                 fontSize: 18,
-                color: 'rgba(255,255,255,.5)',
+                color: 'var(--ink-muted)',
                 fontFamily: "'Rajdhani',sans-serif",
                 lineHeight: 1.6,
                 marginBottom: 16,
@@ -666,8 +656,8 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
               {[
                 { label: 'Normal', pct: '60%', color: '#94a3b8' },
-                { label: 'Épica', pct: '24%', color: '#c084fc' },
-                { label: 'Lendária', pct: '12%', color: '#f5c842' },
+                { label: 'Épica', pct: '24%', color: 'var(--brand)' },
+                { label: 'Lendária', pct: '12%', color: 'var(--gold)' },
                 { label: 'Mítica', pct: '3%', color: '#ff22da' },
                 { label: 'God', pct: '1%', color: '#2cadf8' },
               ].map((r) => (
@@ -688,7 +678,7 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                       flex: 1,
                       height: 4,
                       background: 'rgba(255,255,255,.07)',
-                      borderRadius: 2,
+                      borderRadius: 'var(--radius-xs)',
                       overflow: 'hidden',
                     }}
                   >
@@ -697,15 +687,15 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                         height: '100%',
                         width: r.pct,
                         background: r.color,
-                        borderRadius: 2,
-                        boxShadow: `0 0 6px ${r.color}88`,
+                        borderRadius: 'var(--radius-xs)',
+                        boxShadow: `0 0 6px color-mix(in srgb, ${r.color} 53%, transparent)`,
                       }}
                     />
                   </div>
                   <span
                     style={{
                       fontSize: 11,
-                      color: 'rgba(255,255,255,.3)',
+                      color: 'var(--ink-muted)',
                       width: 32,
                       textAlign: 'right',
                       fontFamily: "'Orbitron',monospace",
@@ -721,7 +711,7 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                 <>
                   <Btn
                     onClick={() => handleBuy(1).catch(() => {})}
-                    color='#c084fc'
+                    color='var(--brand)'
                     size='lg'
                     className={SHOP_BUY_BTN_CLASS}
                   >
@@ -729,7 +719,7 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                   </Btn>
                   <Btn
                     onClick={() => handleBuy(5).catch(() => {})}
-                    color='#c084fc'
+                    color='var(--brand)'
                     variant='outline'
                     size='lg'
                     className={SHOP_BUY_BTN_CLASS}
@@ -738,7 +728,7 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                   </Btn>
                   <Btn
                     onClick={() => handleBuy(10).catch(() => {})}
-                    color='#c084fc'
+                    color='var(--brand)'
                     variant='outline'
                     size='lg'
                     className={SHOP_BUY_BTN_CLASS}
@@ -747,7 +737,7 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                   </Btn>
                   <Btn
                     onClick={() => setBuyModalOpen(true)}
-                    color='#f5c842'
+                    color='var(--gold)'
                     variant='outline'
                     size='lg'
                     className={SHOP_BUY_BTN_CLASS}
@@ -759,7 +749,7 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
                 <div
                   style={{
                     fontSize: 12,
-                    color: 'rgba(255,255,255,.3)',
+                    color: 'var(--ink-muted)',
                     fontFamily: "'Rajdhani',sans-serif",
                   }}
                 >
@@ -770,6 +760,8 @@ export default function ShopPage({ setPage }: { setPage: (p: any) => void }) {
           </div>
         </div>
       </Card>
+        }
+      />
 
       {buyModalOpen && (
         <BuyModal

@@ -23,7 +23,7 @@ export const LEVEL_NAME_BY_ID = {
 export const LEVEL_COLOR_BY_ID: Record<number, string> = {
   0: '#94a3b8',
   1: '#38bdf8',
-  2: '#22d3ee',
+  2: 'var(--ct-cyan)',
   3: '#2dd4bf',
   4: '#cd7f32',
   5: '#cbd5e1',
@@ -42,7 +42,7 @@ export const LEVEL_COLOR_BY_ID: Record<number, string> = {
 export const LEVEL_GLOW_BY_ID: Record<number, string> = {
   0: 'rgba(148,163,184,.45)',
   1: 'rgba(56,189,248,.55)',
-  2: 'rgba(34,211,238,.55)',
+  2: 'color-mix(in srgb, var(--ct-cyan) 55%, transparent)',
   3: 'rgba(45,212,191,.55)',
   4: 'rgba(205,127,50,.55)',
   5: 'rgba(203,213,225,.55)',
@@ -175,8 +175,8 @@ function StatItem({
   return (
     <div
       style={{
-        borderRadius: 11,
-        border: '1px solid rgba(255,255,255,.1)',
+        borderRadius: 'var(--radius-md)',
+        border: '1px solid var(--line)',
         background: 'rgba(7,11,24,.8)',
         padding: '8px 8px 9px',
         textAlign: 'center',
@@ -199,9 +199,9 @@ function StatItem({
         style={{
           fontFamily: "'Rajdhani',sans-serif",
           fontWeight: 700,
-          fontSize: 10,
+          fontSize: 11,
           letterSpacing: 1,
-          color: 'rgba(255,255,255,.6)',
+          color: 'var(--ink-muted)',
           textTransform: 'uppercase',
         }}
       >
@@ -393,8 +393,8 @@ export default function PlayerProfilePreview({
       className={className}
         style={{
           height: '100%',
-          borderRadius: 18,
-          border: `1px solid ${accent}88`,
+          borderRadius: 'var(--radius-lg)',
+          border: `1px solid color-mix(in srgb, ${accent} 53%, transparent)`,
           background: 'rgba(255,255,255,0.025)',
           boxShadow: `0 0 0 1px rgba(255,255,255,.03) inset, 0 0 34px ${glow}`,
         padding: 16,
@@ -440,9 +440,9 @@ export default function PlayerProfilePreview({
           style={{
             fontFamily: "'Rajdhani',sans-serif",
             fontWeight: 700,
-            fontSize: 10,
+            fontSize: 11,
             letterSpacing: 2.4,
-            color: 'rgba(255,255,255,.65)',
+            color: 'var(--ink-muted)',
             textTransform: 'uppercase',
             textAlign: 'center',
           }}
@@ -496,7 +496,7 @@ export default function PlayerProfilePreview({
                   border: `4px solid ${accent}`,
                   display: 'grid',
                   placeItems: 'center',
-                  color: '#fff',
+                  color: 'var(--ink)',
                   fontFamily: "'Orbitron',monospace",
                   fontSize: 32,
                   fontWeight: 800,
@@ -549,9 +549,9 @@ export default function PlayerProfilePreview({
                 width: 16,
                 height: 16,
                 borderRadius: '50%',
-                background: online ? '#4ade80' : '#64748b',
+                background: online ? 'var(--positive)' : '#64748b',
                 border: '3px solid #0a1021',
-                boxShadow: online ? '0 0 10px rgba(74,222,128,.85)' : 'none',
+                boxShadow: online ? '0 0 10px color-mix(in srgb, var(--positive) 85%, transparent)' : 'none',
                 zIndex: 4,
               }}
             />
@@ -566,12 +566,12 @@ export default function PlayerProfilePreview({
                 top: 2,
                 right: 2,
                 zIndex: 5,
-                border: `1px solid ${accent}77`,
-                borderRadius: 8,
+                border: `1px solid color-mix(in srgb, ${accent} 47%, transparent)`,
+                borderRadius: 'var(--radius-sm)',
                 background: 'rgba(7,12,26,.86)',
                 color: accent,
                 fontFamily: "'Rajdhani',sans-serif",
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: 0.8,
                 lineHeight: 1,
@@ -592,8 +592,8 @@ export default function PlayerProfilePreview({
                   transform: 'translateX(-50%)',
                   zIndex: 6,
                   width: 230,
-                  borderRadius: 10,
-                  border: `1px solid ${accent}88`,
+                  borderRadius: 'var(--radius-md)',
+                  border: `1px solid color-mix(in srgb, ${accent} 53%, transparent)`,
                   background: 'rgba(5,8,18,.96)',
                   boxShadow: `0 0 18px ${glow}`,
                   padding: '8px 9px',
@@ -610,10 +610,10 @@ export default function PlayerProfilePreview({
                     style={{
                       width: 26,
                       height: 24,
-                      borderRadius: 7,
-                      border: '1px solid rgba(255,255,255,.13)',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--line-strong)',
                       background: 'rgba(255,255,255,.06)',
-                      color: '#fff',
+                      color: 'var(--ink)',
                       cursor: 'pointer',
                     }}
                   >
@@ -643,10 +643,10 @@ export default function PlayerProfilePreview({
                     style={{
                       width: 26,
                       height: 24,
-                      borderRadius: 7,
-                      border: '1px solid rgba(255,255,255,.13)',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--line-strong)',
                       background: 'rgba(255,255,255,.06)',
-                      color: '#fff',
+                      color: 'var(--ink)',
                       cursor: 'pointer',
                     }}
                   >
@@ -658,7 +658,7 @@ export default function PlayerProfilePreview({
                     marginTop: 5,
                     textAlign: 'center',
                     fontFamily: "'Orbitron',monospace",
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: 800,
                     color: accent,
                   }}
@@ -670,8 +670,8 @@ export default function PlayerProfilePreview({
                     marginTop: 4,
                     textAlign: 'center',
                     fontFamily: "'Rajdhani',sans-serif",
-                    fontSize: 10,
-                    color: 'rgba(255,255,255,.62)',
+                    fontSize: 11,
+                    color: 'var(--ink-muted)',
                     lineHeight: 1.15,
                   }}
                 >
@@ -682,8 +682,8 @@ export default function PlayerProfilePreview({
                     marginTop: 3,
                     textAlign: 'center',
                     fontFamily: "'Rajdhani',sans-serif",
-                    fontSize: 9,
-                    color: 'rgba(255,255,255,.5)',
+                    fontSize: 11,
+                    color: 'var(--ink-muted)',
                     lineHeight: 1.1,
                   }}
                 >
@@ -700,12 +700,12 @@ export default function PlayerProfilePreview({
                       type="button"
                       onClick={action}
                       style={{
-                        borderRadius: 7,
+                        borderRadius: 'var(--radius-sm)',
                         border: `1px solid ${primary ? accent : 'rgba(255,255,255,.12)'}`,
-                        background: primary ? `${accent}22` : 'rgba(255,255,255,.05)',
+                        background: primary ? `color-mix(in srgb, ${accent} 13%, transparent)` : 'rgba(255,255,255,.05)',
                         color: primary ? accent : 'rgba(255,255,255,.72)',
                         fontFamily: "'Rajdhani',sans-serif",
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 800,
                         letterSpacing: 0.4,
                         padding: '6px 4px',
@@ -728,7 +728,7 @@ export default function PlayerProfilePreview({
               fontSize: 44,
               lineHeight: 1,
               fontWeight: 700,
-              color: '#fff',
+              color: 'var(--ink)',
             }}
           >
             {playerName}
@@ -759,8 +759,8 @@ export default function PlayerProfilePreview({
           style={{
             margin: '6px auto 0',
             width: '100%',
-            borderRadius: 10,
-            border: `1px solid ${accent}88`,
+            borderRadius: 'var(--radius-md)',
+            border: `1px solid color-mix(in srgb, ${accent} 53%, transparent)`,
             background: 'rgba(7,12,26,.88)',
             boxShadow: `0 0 16px ${glow}`,
             padding: '7px 10px',
@@ -786,7 +786,7 @@ export default function PlayerProfilePreview({
               fontWeight: 700,
               fontSize: 34,
               lineHeight: 1,
-              color: '#fff',
+              color: 'var(--ink)',
               letterSpacing: 1,
               textTransform: 'uppercase',
             }}
@@ -805,8 +805,8 @@ export default function PlayerProfilePreview({
         <div
           style={{
             marginTop: 11,
-            borderRadius: 11,
-            border: '1px solid rgba(255,255,255,.08)',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--line)',
             background: 'rgba(0,0,0,.12)',
             padding: '10px 10px 9px',
           }}
@@ -836,8 +836,8 @@ export default function PlayerProfilePreview({
               style={{
                 fontFamily: "'Orbitron',monospace",
                 fontWeight: 700,
-                fontSize: 10,
-                color: 'rgba(255,255,255,.7)',
+                fontSize: 11,
+                color: 'var(--ink-muted)',
               }}
             >
               {isMaxLevel ? `${fmt(currentXp)} XP` : `${fmt(currentXp)} / ${fmt(nextLevelXp)} XP`}
@@ -846,7 +846,7 @@ export default function PlayerProfilePreview({
           <div
             style={{
               height: 9,
-              borderRadius: 999,
+              borderRadius: 'var(--radius-full)',
               background: 'rgba(255,255,255,.09)',
               overflow: 'hidden',
             }}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AuthProvider } from '@/hooks/useAuth'
 import AppLayout from '@/components/layout/AppLayout'
+import { AchievementProvider } from '@/components/t3'
 import HomePage from '@/pages/HomePage'
 import DashboardPage from '@/pages/DashboardPage'
 import RankingPage from '@/pages/RankingPage'
@@ -11,7 +12,6 @@ import AlbumStickersPage from '@/pages/AlbumStickersPage'
 import { PartidasPage, ImportarPage } from '@/pages/PartidasPage'
 import TirarTimePage from '@/pages/TirarTimePage'
 import CopaDoMundoPage from '@/pages/CopaDoMundoPage'
-import MixAwardsPage from '@/pages/MixAwardsPage'
 import ConfrontosPage from '@/pages/ConfrontosPage'
 // Mix Bet: feature desativada por enquanto (não está em uso). Para reativar,
 // descomente esta importação e todos os trechos marcados "Mix Bet" abaixo.
@@ -29,7 +29,6 @@ type Page =
   | 'shop'
   | 'importar'
   | 'copa-do-mundo'
-  | 'mix-awards'
   // | 'bet' // Mix Bet desativado
 
 const PAGE_STORAGE_KEY = 'mixawards:last-page'
@@ -46,7 +45,6 @@ const PAGE_VALUES: Page[] = [
   'shop',
   'importar',
   'copa-do-mundo',
-  'mix-awards',
   // 'bet', // Mix Bet desativado
 ]
 
@@ -62,7 +60,6 @@ const PAGE_TO_PATH: Record<Page, string> = {
   shop: '/shop',
   importar: '/importar',
   'copa-do-mundo': '/copa-do-mundo',
-  'mix-awards': '/mix-awards',
   // bet: '/bet', // Mix Bet desativado
 }
 
@@ -117,7 +114,6 @@ function renderPage(page: Page, setPage: (p: Page) => void, dashboardPlayerId: n
     case 'shop':           return <ShopPage setPage={setPage} />
     case 'importar':       return <ImportarPage />
     case 'copa-do-mundo':  return <CopaDoMundoPage setPage={setPage} />
-    case 'mix-awards':     return <MixAwardsPage />
     // case 'bet':            return <BetPage /> // Mix Bet desativado
     default:               return <HomePage setPage={setPage} />
   }
@@ -141,8 +137,8 @@ function Router({
           key={page}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.22, ease: [0.2, 0.9, 0.1, 1] }}
         >
           {renderPage(page, setPage, dashboardPlayerId)}
         </motion.div>
@@ -184,6 +180,7 @@ export default function App() {
 
   return (
     <AuthProvider>
+      <AchievementProvider>
       <AppLayout
         page={page}
         setPage={setPagePersisted}
@@ -195,6 +192,7 @@ export default function App() {
           dashboardPlayerId={dashboardPlayerId}
         />
       </AppLayout>
+      </AchievementProvider>
     </AuthProvider>
   )
 }

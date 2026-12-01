@@ -7,50 +7,44 @@ interface Props {
   accentColor?: string
   subtitle?: string
   action?: ReactNode
+  /** @deprecated T3: o fundo é sempre bg-panel + grade tática */
   gradient?: string
   borderColor?: string
 }
 
+/**
+ * Cabeçalho de página T3: painel chanfrado, grade tática com vinheta brand 8%,
+ * eyebrow com diamante e título "palavra branca + palavra-chave colorida".
+ */
 export function PageHeader({
   eyebrow,
   title,
   titleAccent,
-  accentColor = '#c084fc',
+  accentColor = 'var(--brand)',
   subtitle,
   action,
-  gradient = 'linear-gradient(135deg, rgba(192,132,252,0.1) 0%, rgba(129,140,248,0.07) 50%, rgba(34,211,238,0.06) 100%)',
   borderColor,
 }: Props) {
   return (
     <div
-      className="rounded-2xl p-6 flex justify-between items-center gap-5 flex-wrap"
-      style={{
-        background: gradient,
-        border: `1px solid ${borderColor ?? accentColor + '33'}`,
-        position: 'relative',
-        overflow: 'hidden',
-      }}
+      className="ma-hero ma-panel ma-chamfer p-6 flex justify-between items-center gap-5 flex-wrap"
+      style={{ borderColor: borderColor ?? 'var(--line)' }}
     >
-      {/* Grid pattern */}
-      <div style={{
-        position: 'absolute', inset: 0, pointerEvents: 'none',
-        backgroundImage: `linear-gradient(${accentColor}08 1px, transparent 1px), linear-gradient(90deg, ${accentColor}08 1px, transparent 1px)`,
-        backgroundSize: '44px 44px',
-      }} />
+      <div className="ma-hero__grid" />
+      <div className="ma-hero__vignette" />
 
       <div style={{ position: 'relative', zIndex: 1 }}>
         {eyebrow && (
-          <p className="text-xs font-bold tracking-widest uppercase mb-2 font-rajdhani"
-            style={{ color: `${accentColor}bb`, letterSpacing: '0.2em' }}>
-            {eyebrow}
+          <p className="ma-eyebrow mb-2" style={{ ['--eyebrow-accent' as string]: accentColor }}>
+            {eyebrow.replace(/^[◆◈▸•·\s]+/, '')}
           </p>
         )}
-        <h1 className="font-orbitron font-black text-white m-0 leading-tight" style={{ fontSize: 'clamp(20px, 3vw, 28px)', letterSpacing: 2 }}>
+        <h1 className="ma-title m-0 leading-tight" style={{ fontSize: 'clamp(20px, 3vw, 28px)' }}>
           {title}{' '}
           {titleAccent && <span style={{ color: accentColor }}>{titleAccent}</span>}
         </h1>
         {subtitle && (
-          <p className="text-sm font-rajdhani mt-1.5" style={{ color: 'rgba(255,255,255,0.4)' }}>
+          <p className="text-sm font-rajdhani font-medium mt-1.5" style={{ color: 'var(--ink-muted)' }}>
             {subtitle}
           </p>
         )}

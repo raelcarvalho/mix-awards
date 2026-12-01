@@ -31,6 +31,9 @@ interface AuthCtx {
   login: (email: string, senha: string) => Promise<void>
   logout: () => Promise<void>
   refreshGold: () => Promise<void>
+  /** T3 · barra de XP do header */
+  level: number
+  levelPontos: number
 }
 
 const Ctx = createContext<AuthCtx>({} as AuthCtx)
@@ -38,6 +41,8 @@ const Ctx = createContext<AuthCtx>({} as AuthCtx)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(api.getUser() as User | null)
   const [gold, setGold] = useState(0)
+  const [level, setLevel] = useState(0)
+  const [levelPontos, setLevelPontos] = useState(0)
   const [loading, setLoading] = useState(false)
 
   const refreshGold = useCallback(async () => {
@@ -46,6 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await api.meuGold()
       const resolvedNick = String(data.gc_nick || data.nome || '').trim()
       setGold(data.gold ?? 0)
+      setLevel(Number(data.level) || 0)
+      setLevelPontos(Number(data.level_pontos) || 0)
       setUser((prev) =>
         prev
           ? {
@@ -110,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       jogadorId: user?.jogador_id ?? null,
       isAdmin: !!user?.usuario_admin,
       isLogged: !!user,
-      loading, login, logout, refreshGold,
+      loading, login, logout, refreshGold, level, levelPontos,
     }}>
       {children}
     </Ctx.Provider>

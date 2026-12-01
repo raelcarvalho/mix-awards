@@ -1,10 +1,12 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+﻿import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Card, Btn } from '@/components/ui/Card'
 import { useRef } from 'react'
+import { sanitizeRounds } from '@/lib/rounds'
 import { LEVEL_COLOR_BY_ID } from '@/components/profile/PlayerProfilePreview'
 import { useAuth } from '@/hooks/useAuth'
 import * as api from '@/services/api'
+import { CURRENT_SEASON_ID, parseSeasonId, SEASON_OPTIONS } from '@/config/season'
 
 interface PartidaRaw {
   id: number
@@ -49,8 +51,19 @@ interface PartidaDetalhe {
     resultado_time2?: number
     data?: string
     created_at?: string
+    rounds?: Array<{ w: 'A' | 'B'; side: 'CT' | 'TR'; mode: string; alive: number }> | null
   }
   jogadores: Array<{
+    hs?: number | string
+    k1?: number | string
+    k2?: number | string
+    k3?: number | string
+    k4?: number | string
+    k5?: number | string
+    defuse?: number | string
+    bombe?: number | string
+    damage?: number | string
+    rounds_played?: number | string
     nome?: string
     jogadores_id?: string
     time?: string
@@ -80,6 +93,283 @@ function toNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
   const n = Number(String(value).replace(',', '.').replace(/[^0-9.-]/g, ''))
   return Number.isFinite(n) ? n : null
+}
+
+// Mix Rating: aproximação do HLTV Rating 2.0 com os dados disponíveis (1.00 = média)
+function mixRating(j: PartidaDetalhe['jogadores'][number], fallbackRounds: number) {
+  const r = toNumber(j.rounds_played) || fallbackRounds
+  if (!r) return null
+  const kpr = (toNumber(j.kills) ?? 0) / r
+  const dpr = (toNumber(j.mortes) ?? 0) / r
+  const apr = (toNumber(j.assistencias) ?? 0) / r
+  const impact = 2.13 * kpr + 0.42 * apr - 0.41
+  const v =
+    0.0073 * (toNumber(j.kast) ?? 0) +
+    0.3591 * kpr -
+    0.5329 * dpr +
+    0.2372 * impact +
+    0.0032 * (toNumber(j.adr) ?? 0) +
+    0.1587
+  return Math.max(0, v)
+}
+
+const RATING_BANDS: Array<{ label: string; range: string; color: string }> = [
+  { label: 'Baixo', range: '< 0.85', color: 'var(--negative)' },
+  { label: 'Okay', range: '0.85 – 1.09', color: 'var(--ink-muted)' },
+  { label: 'Alto', range: '1.10 – 1.29', color: 'var(--positive)' },
+  { label: 'Alto impacto', range: '≥ 1.30', color: 'var(--positive)' },
+]
+
+function ratingColor(v: number) {
+  if (v >= 1.1) return 'var(--positive)'
+  if (v >= 0.85) return 'var(--ink)'
+  return 'var(--negative)'
+}
+
+/**
+ * Swing estimado: quanto o jogador mudou, em média, a chance de vitória do time por round (em p.p.).
+ * O swing "real" exige eventos por round de cada jogador, que a importação não traz; esta é uma
+ * estimativa calibrada contra o Swing da GamersClub a partir de KAST, ADR e (K + A − D) por round.
+ */
+function mixSwing(j: PartidaDetalhe['jogadores'][number], fallbackRounds: number) {
+  const r = toNumber(j.rounds_played) || fallbackRounds
+  if (!r) return null
+  const kast = (toNumber(j.kast) ?? 0) / 100
+  const adr = (toNumber(j.adr) ?? 0) / 100
+  const net = ((toNumber(j.kills) ?? 0) + (toNumber(j.assistencias) ?? 0) - (toNumber(j.mortes) ?? 0)) / r
+  const v = 23.45 * kast + 0.34 * net + 9.47 * adr - 21.44
+  return Math.max(-15, Math.min(15, v))
+}
+
+/** Cabeçalho com (i) que abre uma explicação ao passar o mouse, focar ou tocar. */
+function InfoHeader({ label, children, align = 'center' }: { label: string; children: ReactNode; align?: 'center' | 'left' }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span
+      style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 4, justifyContent: align === 'left' ? 'flex-start' : 'center', cursor: 'help' }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      {label}
+      <button
+        type="button"
+        aria-label={`O que é ${label}?`}
+        aria-expanded={open}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v) }}
+        style={{
+          width: 14, height: 14, borderRadius: '50%', border: '1px solid currentColor', background: 'transparent',
+          color: 'inherit', fontSize: 9, lineHeight: '12px', fontFamily: 'var(--font-ui)', fontWeight: 700, cursor: 'help', padding: 0,
+        }}
+      >
+        i
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          style={{
+            position: 'absolute', top: 'calc(100% + 8px)', left: '50%', transform: 'translateX(-50%)', zIndex: 30,
+            width: 260, padding: '12px 14px', textAlign: 'left', textTransform: 'none', letterSpacing: 0,
+            background: 'var(--bg-raised)', border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-md)',
+            boxShadow: 'var(--elev-1)', fontFamily: 'var(--font-ui)', fontSize: 13, fontWeight: 500, color: 'var(--ink-muted)', lineHeight: 1.4,
+            animation: 'fadeIn var(--dur-fast) ease-out both',
+          }}
+        >
+          {children}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function RatingExplainer() {
+  return (
+    <>
+      <strong style={{ display: 'block', color: 'var(--ink)', fontFamily: 'var(--font-display)', fontSize: 12, letterSpacing: '.08em', marginBottom: 6 }}>MIX RATING</strong>
+      Mede o impacto do jogador na partida. <b style={{ color: 'var(--ink)' }}>1.00 é a média</b>: acima disso, ele rendeu
+      mais que um jogador médio. Calculado com KPR, DPR, KAST, ADR e impacto. A cor mostra a faixa:
+      <span style={{ display: 'grid', gap: 4, marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+        {RATING_BANDS.map((b) => (
+          <span key={b.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ width: 3, height: 14, background: b.color, borderRadius: 2 }} />
+            <span style={{ flex: 1, color: b.color, fontWeight: 700 }}>{b.label}</span>
+            <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--ink)', fontSize: 12 }}>{b.range}</span>
+          </span>
+        ))}
+      </span>
+    </>
+  )
+}
+
+function SwingExplainer() {
+  return (
+    <>
+      <strong style={{ display: 'block', color: 'var(--ink)', fontFamily: 'var(--font-display)', fontSize: 12, letterSpacing: '.08em', marginBottom: 6 }}>SWING</strong>
+      Quanto o jogador mudou, em média, a chance de vitória do time a cada round.
+      <span style={{ display: 'block', marginTop: 6 }}>
+        <b style={{ color: 'var(--positive)' }}>Positivo</b>: aumentou a chance. <b style={{ color: 'var(--negative)' }}>Negativo</b>: diminuiu.
+      </span>
+      <span style={{ display: 'block', marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--line)', fontSize: 12, color: 'var(--ink-faint)' }}>
+        Estimativa a partir de KAST, ADR e (K + A − D) por round — a importação não traz os eventos de cada round por jogador.
+      </span>
+    </>
+  )
+}
+
+// ── Ícones de fim de round (SVG, traço 1.5px) ──
+/** Normaliza o winnerMode da GC (kill, target_bombed, bomb_defused, time…) */
+function roundMode(raw: string): 'elimination' | 'bomb_exploded' | 'bomb_defused' | 'time' {
+  const m = String(raw || '').toLowerCase()
+  if (m.includes('defus')) return 'bomb_defused'
+  if (m.includes('explod') || m.includes('bomb')) return 'bomb_exploded'
+  if (m.includes('time') || m.includes('saved')) return 'time'
+  return 'elimination'
+}
+
+function RoundEndIcon({ mode: rawMode, size = 18 }: { mode: string; size?: number }) {
+  const mode = roundMode(rawMode)
+  const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+  if (mode === 'bomb_exploded')
+    return (
+      <svg {...common}>
+        <path d="M12 2l1.8 4.6L18 4.5l-1.6 4.6L21 10.5l-4.4 1.6L18.5 17l-4.6-2L12 19.5 10.1 15l-4.6 2 1.9-4.9L3 10.5l4.6-1.4L6 4.5l4.2 2.1z" fill="currentColor" fillOpacity={0.25} />
+        <circle cx="12" cy="11" r="2.2" fill="currentColor" />
+      </svg>
+    )
+  if (mode === 'bomb_defused')
+    return (
+      <svg {...common}>
+        {/* alicate cortando o fio da bomba */}
+        <path d="M3 21l7.5-7.5M10.5 21L3 13.5" />
+        <circle cx="12.5" cy="11.5" r="1.4" fill="currentColor" />
+        <path d="M13.5 10.5L19 5a2 2 0 0 0-2.8-2.8l-4.8 4.8" fill="currentColor" fillOpacity={0.25} />
+        <path d="M13.5 12.5L19 18a2 2 0 0 1-2.8 2.8l-4-4" fill="currentColor" fillOpacity={0.25} />
+        <path d="M17 11h5" strokeDasharray="2 2" />
+      </svg>
+    )
+  if (mode === 'time')
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2.5 2.5M10 2h4M12 2v3" />
+      </svg>
+    )
+  // eliminação: caveira
+  return (
+    <svg {...common}>
+      <path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.1 3 5.2V18a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.8c1.8-1.1 3-2.8 3-5.2a7 7 0 0 0-7-7z" fill="currentColor" fillOpacity={0.2} />
+      <circle cx="9.2" cy="10.5" r="1.6" fill="currentColor" />
+      <circle cx="14.8" cy="10.5" r="1.6" fill="currentColor" />
+      <path d="M10.5 19v2M13.5 19v2M11.2 14.2h1.6" />
+    </svg>
+  )
+}
+
+const ROUND_MODE_LABEL: Record<string, string> = {
+  elimination: 'Eliminação',
+  bomb_exploded: 'Bomba explodiu',
+  bomb_defused: 'Bomba desarmada',
+  time: 'Tempo esgotado',
+}
+
+function RoundTimeline({
+  rounds,
+  nameA,
+  nameB,
+}: {
+  rounds: NonNullable<PartidaDetalhe['partida']['rounds']>
+  nameA: string
+  nameB: string
+}) {
+  const half = Math.min(12, rounds.length)
+  let sa = 0
+  let sb = 0
+  const placar = rounds.map((r) => (r.w === 'A' ? ++sa : ++sb, `${sa}–${sb}`))
+  const teamColor = (w: 'A' | 'B') => (w === 'A' ? 'var(--ct-cyan)' : 'var(--utility-orange)')
+
+  const chip = (r: (typeof rounds)[number], i: number) => {
+    const side = r.side === 'CT' ? 'var(--ct-cyan)' : 'var(--utility-orange)'
+    const winner = r.w === 'A' ? nameA : nameB
+    const modeLabel = ROUND_MODE_LABEL[roundMode(r.mode)]
+    return (
+      <div
+        key={i}
+        title={`Round ${i + 1} · ${winner} venceu de ${r.side} · ${modeLabel} · ${r.alive} vivo(s) · placar ${placar[i]}`}
+        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, cursor: 'default', flexShrink: 0 }}
+      >
+        <div
+          style={{
+            width: 38,
+            height: 38,
+            display: 'grid',
+            placeItems: 'center',
+            color: side,
+            background: `color-mix(in srgb, ${side} 16%, var(--bg-panel))`,
+            border: `1px solid color-mix(in srgb, ${side} 55%, transparent)`,
+            borderBottom: `4px solid ${teamColor(r.w)}`,
+            borderRadius: 'var(--radius-sm)',
+            position: 'relative',
+          }}
+        >
+          <RoundEndIcon mode={r.mode} size={22} />
+          {r.alive > 0 && (
+            <span
+              style={{
+                position: 'absolute', top: -6, right: -6, minWidth: 15, height: 15, padding: '0 3px',
+                borderRadius: 'var(--radius-full)', background: 'var(--bg-void)', border: `1px solid ${side}`,
+                color: 'var(--ink)', fontSize: 11, lineHeight: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, textAlign: 'center',
+              }}
+            >
+              {r.alive}
+            </span>
+          )}
+        </div>
+        <span style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--ink-faint)' }}>{i + 1}</span>
+      </div>
+    )
+  }
+
+  const legendItem = (mode: string) => (
+    <span key={mode} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--ink-muted)' }}>
+      <RoundEndIcon mode={mode} size={18} />
+      {ROUND_MODE_LABEL[mode]}
+    </span>
+  )
+
+  return (
+    <div className="ma-panel" style={{ padding: '14px 16px', marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
+        <span className="ma-eyebrow">Rounds</span>
+        <span style={{ display: 'flex', gap: 14, fontSize: 12, fontWeight: 600 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-muted)' }}>
+            <span style={{ width: 12, height: 3, background: 'var(--ct-cyan)', borderRadius: 2 }} />{nameA}
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-muted)' }}>
+            <span style={{ width: 12, height: 3, background: 'var(--utility-orange)', borderRadius: 2 }} />{nameB}
+          </span>
+        </span>
+      </div>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'nowrap', overflowX: 'auto', alignItems: 'flex-start', padding: '6px 6px 4px 0' }}>
+        {rounds.slice(0, half).map((r, i) => chip(r, i))}
+        {rounds.length > half && (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '0 6px', gap: 3 }}>
+            <div style={{ width: 2, height: 38, background: 'var(--line-strong)' }} />
+            <span style={{ fontSize: 11, color: 'var(--ink-faint)', fontFamily: 'var(--font-display)', letterSpacing: '.1em' }}>
+              {placar[half - 1]}
+            </span>
+          </div>
+        )}
+        {rounds.slice(half).map((r, i) => chip(r, i + half))}
+      </div>
+      <div style={{ display: 'flex', gap: 16, marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--line)', fontSize: 12, fontWeight: 600, flexWrap: 'wrap', alignItems: 'center' }}>
+        {['elimination', 'bomb_exploded', 'bomb_defused', 'time'].map(legendItem)}
+        <span style={{ color: 'var(--ink-muted)' }}>
+          Ícone na cor do lado vencedor (<span style={{ color: 'var(--ct-cyan)' }}>CT</span> / <span style={{ color: 'var(--utility-orange)' }}>TR</span>) · número = vivos no fim do round
+        </span>
+      </div>
+    </div>
+  )
 }
 
 function readPlayerLevel(player: PartidaDetalhe['jogadores'][number]) {
@@ -208,9 +498,9 @@ function normalizePartida(raw: PartidaRaw): Partida {
 
 function scoreColor(scoreA: number | null, scoreB: number | null) {
   if (scoreA === null || scoreB === null) return 'rgba(255,255,255,.55)'
-  if (scoreA > scoreB) return '#4ade80'
-  if (scoreA < scoreB) return '#f87171'
-  return '#f5c842'
+  if (scoreA > scoreB) return 'var(--positive)'
+  if (scoreA < scoreB) return 'var(--negative)'
+  return 'var(--gold)'
 }
 
 function pointsFromPartida(
@@ -246,11 +536,11 @@ function Toast({
         bottom: 32,
         left: '50%',
         transform: 'translateX(-50%)',
-        background: ok ? 'rgba(74,222,128,.15)' : 'rgba(248,113,113,.15)',
-        border: `1px solid ${ok ? '#4ade80' : '#f87171'}`,
-        borderRadius: 10,
+        background: ok ? 'color-mix(in srgb, var(--positive) 15%, transparent)' : 'color-mix(in srgb, var(--negative) 15%, transparent)',
+        border: `1px solid ${ok ? 'var(--positive)' : 'var(--negative)'}`,
+        borderRadius: 'var(--radius-md)',
         padding: '12px 24px',
-        color: ok ? '#4ade80' : '#f87171',
+        color: ok ? 'var(--positive)' : 'var(--negative)',
         fontFamily: "'Rajdhani',sans-serif",
         fontWeight: 700,
         fontSize: 14,
@@ -317,7 +607,7 @@ function SeasonDropdown({
           alignItems: 'center',
           background: 'linear-gradient(180deg, rgba(26,31,58,.94), rgba(20,24,48,.96))',
           border: '1px solid rgba(139,92,246,.62)',
-          borderRadius: 10,
+          borderRadius: 'var(--radius-md)',
           color: '#f3f4ff',
           cursor: 'pointer',
           overflow: 'hidden',
@@ -367,7 +657,7 @@ function SeasonDropdown({
             zIndex: 80,
             background: 'linear-gradient(180deg, rgba(24,30,58,.98), rgba(18,24,48,.98))',
             border: '1px solid rgba(139,92,246,.72)',
-            borderRadius: 10,
+            borderRadius: 'var(--radius-md)',
             boxShadow: '0 14px 30px rgba(3,6,20,.6)',
             overflow: 'hidden',
           }}
@@ -430,8 +720,17 @@ function DetailModal({
   loading: boolean
   onClose: () => void
 }) {
+  const [expanded, setExpanded] = useState<string | null>(null)
   const scoreA = toNumber(detalhe?.partida?.resultado_time1)
   const scoreB = toNumber(detalhe?.partida?.resultado_time2)
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  // Remove round de faca/aquecimento: só contam scoreA + scoreB rounds
+  const rounds = sanitizeRounds(detalhe?.partida?.rounds, scoreA, scoreB)
   const jogadores = Array.isArray(detalhe?.jogadores) ? detalhe.jogadores : []
   const timeAByField = jogadores.filter((j) => String(j.time || '').toUpperCase() === 'A')
   const timeBByField = jogadores.filter((j) => String(j.time || '').toUpperCase() === 'B')
@@ -464,13 +763,16 @@ function DetailModal({
     const sortedPlayers = [...teamPlayers].sort(
       (a, b) => (playerPoints(b) ?? 0) - (playerPoints(a) ?? 0)
     )
-    const cols = '26% 7% 7% 7% 7% 7% 11% 10% 10% 8%'
+    const cols = '21% 8% 8% 5% 5% 5% 5% 7% 6% 6% 6% 5% 7% 3%'
+    const totalRounds = (scoreA ?? 0) + (scoreB ?? 0)
+    // Scoreboard estilo TAB: CT = ct-cyan, TR = utility-orange; MVP com estrela dourada
+    const mvpPoints = Math.max(...jogadores.map((p) => playerPoints(p) ?? 0))
     const headerStyle = {
-      fontSize: 10,
-      color: 'rgba(235,245,255,.9)',
-      letterSpacing: 0.6,
-      fontFamily: "'Rajdhani',sans-serif",
-      fontWeight: 800,
+      fontSize: 11,
+      color: 'var(--ink-faint)',
+      letterSpacing: '0.15em',
+      fontFamily: 'var(--font-display)',
+      fontWeight: 700,
       textTransform: 'uppercase' as const,
       lineHeight: 1.2,
       textAlign: 'center' as const,
@@ -486,30 +788,41 @@ function DetailModal({
             gridTemplateColumns: cols,
             alignItems: 'center',
             padding: '6px 2px 8px',
-            borderBottom: '1px solid rgba(255,255,255,.08)',
+            borderBottom: `2px solid ${accent}`,
             marginBottom: 4,
           }}
         >
           {[
             'JOGADOR',
-            'KILLS',
-            'ASSIST',
-            'DEATHS',
+            'RATING',
+            'SWING',
+            'K',
+            'A',
+            'D',
+            'DIFF',
             'ADR',
+            'KDR',
+            'HS%',
             'KAST',
-            'FLASH ASSIST',
-            'FIRST KILL',
-            'MULTI KILL',
+            'FK',
             'PONTOS',
+            '',
           ].map((h, idx) => (
             <span
               key={h}
               style={{
                 ...headerStyle,
                 textAlign: idx === 0 ? 'left' : 'center',
+                overflow: 'visible',
               }}
             >
-              {h}
+              {h === 'RATING' ? (
+                <InfoHeader label="RATING"><RatingExplainer /></InfoHeader>
+              ) : h === 'SWING' ? (
+                <InfoHeader label="SWING"><SwingExplainer /></InfoHeader>
+              ) : (
+                h
+              )}
             </span>
           ))}
         </div>
@@ -518,9 +831,9 @@ function DetailModal({
           <div
             style={{
               padding: '12px 10px',
-              borderRadius: 9,
+              borderRadius: 'var(--radius-md)',
               border: '1px dashed rgba(255,255,255,.16)',
-              color: 'rgba(255,255,255,.45)',
+              color: 'var(--ink-muted)',
               fontFamily: "'Rajdhani',sans-serif",
               fontWeight: 700,
               fontSize: 12,
@@ -534,15 +847,67 @@ function DetailModal({
             const level = readPlayerLevel(j)
             const levelColor = levelAccentColor(level)
             const points = playerPoints(j)
+            const isMvp = (points ?? 0) > 0 && points === mvpPoints
+            const rowKey = `${accent}-${name}-${idx}`
+            const isOpen = expanded === rowKey
+            const k = toNumber(j.kills) ?? 0
+            const d = toNumber(j.mortes) ?? 0
+            const diff = k - d
+            const rating = mixRating(j, totalRounds)
+            const swing = mixSwing(j, totalRounds)
+            const hsPct = k > 0 && toNumber(j.hs) !== null && toNumber(j.rounds_played) ? Math.round(((toNumber(j.hs) ?? 0) / k) * 100) : null
+            const hasAdvanced = (toNumber(j.rounds_played) ?? 0) > 0
+            const groups: Array<{ title: string; items: Array<[string, unknown, string]> }> = [
+              ...(true
+                ? [
+                    {
+                      title: 'Rounds com abates',
+                      items: [
+                        ['1K', j.k1, 'Rounds com 1 abate'],
+                        ['2K', j.k2, 'Rounds com 2 abates'],
+                        ['3K', j.k3, 'Rounds com 3 abates'],
+                        ['4K', j.k4, 'Rounds com 4 abates'],
+                        ['ACE', j.k5, 'Rounds com 5 abates'],
+                      ] as Array<[string, unknown, string]>,
+                    },
+                    {
+                      title: 'Mira e dano',
+                      items: [
+                        ['Headshots', j.hs, 'Abates com headshot'],
+                        ['Dano total', j.damage, 'Dano causado aos inimigos na partida (o ADR é esse valor ÷ rounds)'],
+                      ] as Array<[string, unknown, string]>,
+                    },
+                    {
+                      title: 'Bomba',
+                      items: [
+                        ['Plantou', j.bombe, 'Bombas plantadas'],
+                        ['Desarmou', j.defuse, 'Bombas desarmadas'],
+                      ] as Array<[string, unknown, string]>,
+                    },
+                  ]
+                : []),
+              {
+                title: 'Outros',
+                items: [
+                  ['Flash assist', j.flash_assist, 'Inimigos cegados que morreram para o time'],
+                  ['Multi kill', j.multi_kill, 'Rounds com 2+ abates'],
+                  ['Rounds', j.rounds_played || totalRounds, 'Rounds jogados'],
+                ],
+              },
+            ]
             return (
+              <div key={rowKey}>
               <div
-                key={`${name}-${idx}`}
+                className="ma-rank-row"
+                onClick={() => setExpanded(isOpen ? null : rowKey)}
                 style={{
+                  cursor: 'pointer',
+                  ['--tier' as string]: accent,
                   display: 'grid',
                   gridTemplateColumns: cols,
                   alignItems: 'center',
                   padding: '8px 2px',
-                  borderBottom: '1px solid rgba(255,255,255,.08)',
+                  borderBottom: '1px solid var(--line)',
                 }}
               >
                 <div
@@ -563,7 +928,7 @@ function DetailModal({
                         height: 32,
                         borderRadius: '50%',
                         objectFit: 'cover',
-                        border: `1px solid ${accent}66`,
+                        border: `1px solid color-mix(in srgb, ${accent} 40%, transparent)`,
                         flexShrink: 0,
                       }}
                       onError={(e) => {
@@ -577,11 +942,11 @@ function DetailModal({
                         height: 32,
                         borderRadius: '50%',
                         background: 'rgba(255,255,255,.06)',
-                        border: '1px solid rgba(255,255,255,.15)',
+                        border: '1px solid var(--line-strong)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#fff',
+                        color: 'var(--ink)',
                         fontSize: 12,
                         fontWeight: 700,
                         flexShrink: 0,
@@ -594,11 +959,11 @@ function DetailModal({
                     <span
                       style={{
                         color: levelColor,
-                        border: `1px solid ${levelColor}88`,
-                        background: `${levelColor}1a`,
-                        boxShadow: `0 0 10px ${levelColor}22 inset`,
-                        borderRadius: 6,
-                        fontSize: 10,
+                        border: `1px solid color-mix(in srgb, ${levelColor} 53%, transparent)`,
+                        background: `color-mix(in srgb, ${levelColor} 10%, transparent)`,
+                        boxShadow: `0 0 10px color-mix(in srgb, ${levelColor} 13%, transparent) inset`,
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: 11,
                         fontWeight: 800,
                         fontFamily: "'Orbitron',monospace",
                         letterSpacing: 0.6,
@@ -611,7 +976,7 @@ function DetailModal({
                     </span>
                     <span
                       style={{
-                        color: '#fff',
+                        color: 'var(--ink)',
                         fontSize: 15,
                         fontWeight: 700,
                         fontFamily: "'Rajdhani',sans-serif",
@@ -622,36 +987,146 @@ function DetailModal({
                       }}
                       title={name}
                     >
+                      {isMvp && <span title="MVP" style={{ color: 'var(--gold)', marginRight: 6 }}>★</span>}
                       {name}
                     </span>
                   </div>
                 </div>
 
+                <div style={{ textAlign: 'center', minWidth: 0 }}>
+                  {rating === null ? (
+                    <span style={{ color: 'var(--ink-muted)' }}>-</span>
+                  ) : (
+                    <>
+                      <div style={{ color: ratingColor(rating), fontSize: 15, fontWeight: 800, fontFamily: 'var(--font-mono)' }}>
+                        {rating.toFixed(2)}
+                      </div>
+                      <div style={{ height: 3, margin: '2px auto 0', width: '70%', background: 'rgba(255,255,255,.1)', borderRadius: 2 }}>
+                        <div style={{ height: '100%', width: `${Math.min(100, (rating / 2) * 100)}%`, background: ratingColor(rating), borderRadius: 2 }} />
+                      </div>
+                    </>
+                  )}
+                </div>
+                <div style={{ textAlign: 'center', minWidth: 0 }}>
+                  {swing === null ? (
+                    <span style={{ color: 'var(--ink-muted)' }}>-</span>
+                  ) : (
+                    <span
+                      title="Swing estimado (ver ⓘ no cabeçalho)"
+                      style={{
+                        display: 'inline-block',
+                        padding: '2px 6px',
+                        borderRadius: 'var(--radius-xs)',
+                        fontFamily: 'var(--font-mono)',
+                        fontWeight: 600,
+                        fontSize: 13,
+                        color: swing >= 0 ? 'var(--positive)' : 'var(--negative)',
+                        background: `color-mix(in srgb, ${swing >= 0 ? 'var(--positive)' : 'var(--negative)'} 12%, transparent)`,
+                        border: `1px solid color-mix(in srgb, ${swing >= 0 ? 'var(--positive)' : 'var(--negative)'} 40%, transparent)`,
+                      }}
+                    >
+                      {swing >= 0 ? '+' : '−'}{Math.abs(swing).toFixed(1).replace('.', ',')}%
+                    </span>
+                  )}
+                </div>
                 {[
-                  toNumber(j.kills),
+                  k,
                   toNumber(j.assistencias),
-                  toNumber(j.mortes),
+                  d,
+                  diff,
                   toNumber(j.adr),
-                  toNumber(j.kast),
-                  toNumber(j.flash_assist),
+                  d > 0 ? (k / d).toFixed(2) : k.toFixed(2),
+                  hsPct === null ? '-' : `${hsPct}%`,
+                  `${toNumber(j.kast) ?? 0}%`,
                   toNumber(j.first_kill),
-                  toNumber(j.multi_kill),
                   points,
                 ].map((v, i) => (
                   <span
                     key={i}
                     style={{
-                      color: i === 3 ? '#22d3ee' : 'rgba(255,255,255,.72)',
-                      fontSize: 12,
-                      fontFamily: "'Orbitron',monospace",
-                      fontWeight: i === 3 ? 700 : 500,
+                      color:
+                        i === 9
+                          ? 'var(--brand)'
+                          : i === 3
+                            ? diff > 0
+                              ? 'var(--positive)'
+                              : diff < 0
+                                ? 'var(--negative, #ff5c6c)'
+                                : 'var(--ink)'
+                            : i === 4 && Number(v) >= 100
+                              ? 'var(--utility-orange)'
+                              : 'var(--ink)',
+                      fontSize: 13,
+                      fontFamily: i === 9 ? 'var(--font-display)' : 'var(--font-mono)',
+                      fontWeight: i === 9 ? 800 : 600,
                       textAlign: 'center',
                       minWidth: 0,
                     }}
                   >
-                    {i === 4 ? `${v ?? 0}%` : v ?? '-'}
+                    {i === 3 && diff > 0 ? `+${diff}` : (v as any) ?? '-'}
                   </span>
                 ))}
+                <span
+                  title={isOpen ? 'Fechar detalhes' : 'Ver detalhes'}
+                  style={{
+                    justifySelf: 'center',
+                    width: 22,
+                    height: 22,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: '1px solid var(--line-strong)',
+                    borderRadius: 4,
+                    color: 'var(--ink)',
+                    fontSize: 14,
+                    fontWeight: 700,
+                  }}
+                >
+                  {isOpen ? '×' : '+'}
+                </span>
+              </div>
+              {isOpen && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    padding: '10px 8px',
+                    background: 'rgba(255,255,255,.03)',
+                    borderBottom: '1px solid var(--line)',
+                  }}
+                >
+                  {groups.map((g) => (
+                    <div
+                      key={g.title}
+                      style={{
+                        flex: `${g.items.length} 1 0`,
+                        minWidth: 140,
+                        border: '1px solid var(--line)',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: '6px 8px',
+                      }}
+                    >
+                      <div style={{ ...headerStyle, fontSize: 10, textAlign: 'left', marginBottom: 6 }}>{g.title}</div>
+                      <div style={{ display: 'flex', justifyContent: 'space-around', gap: 8 }}>
+                        {g.items.map(([label, val, tip]) => (
+                          <div key={label} title={tip} style={{ textAlign: 'center', cursor: 'help' }}>
+                            <div style={{ color: 'var(--ink)', fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 700 }}>
+                              {!hasAdvanced && g.title !== 'Outros' ? '-' : toNumber(val) ?? 0}
+                            </div>
+                            <div style={{ color: 'var(--ink-muted)', fontSize: 11, fontWeight: 600 }}>{label}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {!hasAdvanced && (
+                    <div style={{ width: '100%', color: 'var(--ink-muted)', fontSize: 11 }}>
+                      "-" = dado não disponível: partida importada antes da atualização.
+                    </div>
+                  )}
+                </div>
+              )}
               </div>
             )
           })
@@ -683,27 +1158,92 @@ function DetailModal({
         }}
       />
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Detalhes da partida ${teamAName} x ${teamBName}`}
         style={{
           position: 'relative',
           width: 'min(98vw,1080px)',
           maxHeight: '88vh',
-          background: '#11182a',
-          border: '1px solid rgba(34,211,238,.24)',
-          borderRadius: 10,
-          boxShadow: '0 30px 80px rgba(0,0,0,.45)',
+          display: 'flex',
+          flexDirection: 'column',
+          background: 'var(--bg-panel)',
+          border: '1px solid color-mix(in srgb, var(--brand) 35%, var(--line-strong))',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--elev-1), 0 0 0 1px rgba(0,0,0,.4), var(--glow-brand)',
           boxSizing: 'border-box',
           overflow: 'hidden',
+          animation: 'fadeInUp var(--dur-base) var(--ease-snap) both',
         }}
       >
+        {/* Acento superior: CT → brand → TR */}
+        <div aria-hidden style={{ height: 2, flexShrink: 0, background: 'linear-gradient(90deg, var(--ct-cyan), var(--brand), var(--utility-orange))' }} />
+
+        {/* Barra fixa: não rola junto com o conteúdo */}
         <div
           style={{
-            maxHeight: '88vh',
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            padding: '10px 14px 10px 20px',
+            background: 'var(--bg-panel)',
+            borderBottom: '1px solid var(--line)',
+            boxShadow: scrolled ? '0 8px 18px rgba(0,0,0,.35)' : 'none',
+            transition: 'box-shadow var(--dur-base) var(--ease-snap)',
+            position: 'relative',
+            zIndex: 2,
+          }}
+        >
+          <span className="ma-eyebrow" style={{ flexShrink: 0 }}>
+            Partida{detalhe?.partida?.codigo ? ` · ${detalhe.partida.codigo}` : ''}{detalhe?.partida?.mapa ? ` · ${String(detalhe.partida.mapa).replace(/^de_/i, '')}` : ''}
+          </span>
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              fontFamily: 'var(--font-ui)',
+              fontWeight: 700,
+              fontSize: 15,
+              opacity: scrolled ? 1 : 0,
+              transform: scrolled ? 'none' : 'translateY(-4px)',
+              transition: 'opacity var(--dur-base) var(--ease-snap), transform var(--dur-base) var(--ease-snap)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+            }}
+            aria-hidden={!scrolled}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--ink)' }}>{teamAName}</span>
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--ct-cyan)' }}>{scoreA ?? '-'}</span>
+            <span style={{ color: 'var(--ink-faint)', fontSize: 12 }}>×</span>
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--utility-orange)' }}>{scoreB ?? '-'}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--ink)' }}>{teamBName}</span>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Fechar detalhes da partida"
+            title="Fechar (Esc)"
+            className="ma-btn ma-btn--icon"
+            style={{ width: 36, height: 36, fontSize: 22, lineHeight: 1, flexShrink: 0 }}
+          >
+            ×
+          </button>
+        </div>
+
+        <div
+          onScroll={(e) => setScrolled((e.currentTarget as HTMLDivElement).scrollTop > 40)}
+          style={{
+            flex: 1,
+            minHeight: 0,
             overflowY: 'auto',
             overflowX: 'hidden',
-            padding: '24px 16px 20px 24px',
+            padding: '18px 16px 20px 20px',
             boxSizing: 'border-box',
             scrollbarGutter: 'stable',
-            borderRadius: 10,
           }}
         >
           {loading ? (
@@ -711,7 +1251,7 @@ function DetailModal({
               style={{
                 padding: 40,
                 textAlign: 'center',
-                color: 'rgba(255,255,255,.35)',
+                color: 'var(--ink-muted)',
                 fontFamily: "'Rajdhani',sans-serif",
               }}
             >
@@ -722,7 +1262,7 @@ function DetailModal({
               style={{
                 padding: 40,
                 textAlign: 'center',
-                color: 'rgba(255,255,255,.35)',
+                color: 'var(--ink-muted)',
                 fontFamily: "'Rajdhani',sans-serif",
               }}
             >
@@ -733,8 +1273,8 @@ function DetailModal({
             <div
               style={{
                 marginBottom: 18,
-                border: '1px solid rgba(255,255,255,.08)',
-                borderRadius: 14,
+                border: '1px solid var(--line)',
+                borderRadius: 'var(--radius-lg)',
                 overflow: 'hidden',
                 background: 'rgba(255,255,255,.02)',
               }}
@@ -743,9 +1283,9 @@ function DetailModal({
                 style={{
                   position: 'relative',
                   padding: '16px 16px 14px',
-                  borderBottom: '1px solid rgba(255,255,255,.08)',
+                  borderBottom: '1px solid var(--line)',
                   background:
-                    'linear-gradient(135deg, rgba(34,211,238,.12) 0%, rgba(111,66,193,.08) 45%, rgba(34,197,94,.08) 100%)',
+                    'linear-gradient(135deg, color-mix(in srgb, var(--ct-cyan) 12%, transparent) 0%, rgba(111,66,193,.08) 45%, rgba(34,197,94,.08) 100%)',
                 }}
               >
                 <div
@@ -782,7 +1322,7 @@ function DetailModal({
                         height: 50,
                         borderRadius: '50%',
                         overflow: 'hidden',
-                        border: '1px solid rgba(34,211,238,.42)',
+                        border: '1px solid color-mix(in srgb, var(--ct-cyan) 42%, transparent)',
                         background: 'rgba(0,0,0,.24)',
                         flexShrink: 0,
                       }}
@@ -801,7 +1341,7 @@ function DetailModal({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: '#fff',
+                            color: 'var(--ink)',
                             fontSize: 18,
                             fontFamily: "'Orbitron',monospace",
                             fontWeight: 700,
@@ -814,9 +1354,9 @@ function DetailModal({
                     <div style={{ minWidth: 0 }}>
                       <div
                         style={{
-                          fontSize: 10,
+                          fontSize: 11,
                           letterSpacing: 1.4,
-                          color: 'rgba(255,255,255,.72)',
+                          color: 'var(--ink-muted)',
                           fontFamily: "'Rajdhani',sans-serif",
                           fontWeight: 700,
                         }}
@@ -827,7 +1367,7 @@ function DetailModal({
                         style={{
                           fontFamily: "'Rajdhani',sans-serif",
                           fontSize: 34,
-                          color: '#fff',
+                          color: 'var(--ink)',
                           fontWeight: 800,
                           lineHeight: 1,
                           whiteSpace: 'nowrap',
@@ -835,7 +1375,7 @@ function DetailModal({
                           textOverflow: 'ellipsis',
                         }}
                       >
-                        <span style={{ color: '#22d3ee', marginRight: 8 }}>{scoreA ?? '-'}</span>
+                        <span style={{ color: 'var(--ct-cyan)', marginRight: 8 }}>{scoreA ?? '-'}</span>
                         {teamAName}
                       </div>
                     </div>
@@ -867,9 +1407,9 @@ function DetailModal({
                     <div style={{ minWidth: 0, textAlign: 'right' }}>
                       <div
                         style={{
-                          fontSize: 10,
+                          fontSize: 11,
                           letterSpacing: 1.4,
-                          color: 'rgba(255,255,255,.72)',
+                          color: 'var(--ink-muted)',
                           fontFamily: "'Rajdhani',sans-serif",
                           fontWeight: 700,
                         }}
@@ -880,7 +1420,7 @@ function DetailModal({
                         style={{
                           fontFamily: "'Rajdhani',sans-serif",
                           fontSize: 34,
-                          color: '#fff',
+                          color: 'var(--ink)',
                           fontWeight: 800,
                           lineHeight: 1,
                           whiteSpace: 'nowrap',
@@ -888,7 +1428,7 @@ function DetailModal({
                           textOverflow: 'ellipsis',
                         }}
                       >
-                        <span style={{ color: '#4ade80', marginRight: 8 }}>{scoreB ?? '-'}</span>
+                        <span style={{ color: 'var(--utility-orange)', marginRight: 8 }}>{scoreB ?? '-'}</span>
                         {teamBName}
                       </div>
                     </div>
@@ -898,7 +1438,7 @@ function DetailModal({
                         height: 50,
                         borderRadius: '50%',
                         overflow: 'hidden',
-                        border: '1px solid rgba(74,222,128,.42)',
+                        border: '1px solid color-mix(in srgb, var(--positive) 42%, transparent)',
                         background: 'rgba(0,0,0,.24)',
                         flexShrink: 0,
                       }}
@@ -917,7 +1457,7 @@ function DetailModal({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: '#fff',
+                            color: 'var(--ink)',
                             fontSize: 18,
                             fontFamily: "'Orbitron',monospace",
                             fontWeight: 700,
@@ -929,31 +1469,6 @@ function DetailModal({
                     </div>
                   </div>
 
-                  <button
-                    onClick={onClose}
-                    aria-label="Fechar detalhes da partida"
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 12,
-                      border: '1px solid rgba(167,139,250,.42)',
-                      background:
-                        'linear-gradient(135deg, rgba(26,36,60,.95) 0%, rgba(15,24,43,.95) 100%)',
-                      color: 'rgba(241,245,249,.92)',
-                      fontSize: 24,
-                      fontWeight: 700,
-                      lineHeight: 1,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      boxShadow:
-                        '0 10px 24px rgba(0,0,0,.35), inset 0 0 0 1px rgba(34,211,238,.16)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    ×
-                  </button>
                 </div>
               </div>
 
@@ -984,8 +1499,8 @@ function DetailModal({
                   <div
                     key={item.label}
                     style={{
-                      border: '1px solid rgba(255,255,255,.08)',
-                      borderRadius: 10,
+                      border: '1px solid var(--line)',
+                      borderRadius: 'var(--radius-md)',
                       background: 'rgba(255,255,255,.01)',
                       padding: '8px 10px',
                       minWidth: 0,
@@ -993,8 +1508,8 @@ function DetailModal({
                   >
                     <div
                       style={{
-                        fontSize: 10,
-                        color: 'rgba(255,255,255,.58)',
+                        fontSize: 11,
+                        color: 'var(--ink-muted)',
                         letterSpacing: 1.1,
                         textTransform: 'uppercase',
                         fontFamily: "'Rajdhani',sans-serif",
@@ -1011,7 +1526,7 @@ function DetailModal({
                         rel='noopener noreferrer'
                         style={{
                           display: 'block',
-                          color: '#22d3ee',
+                          color: 'var(--ct-cyan)',
                           fontSize: 15,
                           fontFamily: "'Rajdhani',sans-serif",
                           fontWeight: 700,
@@ -1027,7 +1542,7 @@ function DetailModal({
                     ) : (
                       <div
                         style={{
-                          color: '#fff',
+                          color: 'var(--ink)',
                           fontSize: 15,
                           fontFamily: "'Rajdhani',sans-serif",
                           fontWeight: 700,
@@ -1047,9 +1562,9 @@ function DetailModal({
 
             <div
               style={{
-                border: '1px solid rgba(255,255,255,.08)',
+                border: '1px solid var(--line)',
                 background: 'rgba(255,255,255,.02)',
-                borderRadius: 12,
+                borderRadius: 'var(--radius-md)',
                 padding: 12,
               }}
             >
@@ -1068,20 +1583,20 @@ function DetailModal({
                     fontFamily: "'Rajdhani',sans-serif",
                     fontSize: 34,
                     fontWeight: 800,
-                    color: '#fff',
+                    color: 'var(--ink)',
                     lineHeight: 1,
                     letterSpacing: 0.4,
                   }}
                 >
-                  <span style={{ color: '#22d3ee', marginRight: 8 }}>{scoreA ?? '-'}</span>
+                  <span style={{ color: 'var(--ct-cyan)', marginRight: 8 }}>{scoreA ?? '-'}</span>
                   {teamAName}
                 </div>
                 <div style={{ flex: '1 1 260px', minWidth: 220, maxWidth: 360 }}>
                   <div
                     style={{
                       textAlign: 'right',
-                      fontSize: 10,
-                      color: 'rgba(255,255,255,.7)',
+                      fontSize: 11,
+                      color: 'var(--ink-muted)',
                       letterSpacing: 0.8,
                       textTransform: 'uppercase',
                       fontFamily: "'Rajdhani',sans-serif",
@@ -1094,7 +1609,7 @@ function DetailModal({
                   <div
                     style={{
                       height: 4,
-                      borderRadius: 999,
+                      borderRadius: 'var(--radius-full)',
                       background: 'rgba(255,255,255,.12)',
                       overflow: 'hidden',
                     }}
@@ -1103,22 +1618,23 @@ function DetailModal({
                       style={{
                         width: `${probA}%`,
                         height: '100%',
-                        background: '#22d3ee',
+                        background: 'var(--ct-cyan)',
                       }}
                     />
                   </div>
                 </div>
               </div>
-              {renderTeamTable(timeA, '#22d3ee')}
+              {renderTeamTable(timeA, 'var(--ct-cyan)')}
             </div>
 
             <div style={{ height: 12 }} />
+            {rounds.length > 0 && <RoundTimeline rounds={rounds} nameA={teamAName} nameB={teamBName} />}
 
             <div
               style={{
-                border: '1px solid rgba(255,255,255,.08)',
+                border: '1px solid var(--line)',
                 background: 'rgba(255,255,255,.02)',
-                borderRadius: 12,
+                borderRadius: 'var(--radius-md)',
                 padding: 12,
               }}
             >
@@ -1137,20 +1653,20 @@ function DetailModal({
                     fontFamily: "'Rajdhani',sans-serif",
                     fontSize: 34,
                     fontWeight: 800,
-                    color: '#fff',
+                    color: 'var(--ink)',
                     lineHeight: 1,
                     letterSpacing: 0.4,
                   }}
                 >
-                  <span style={{ color: '#4ade80', marginRight: 8 }}>{scoreB ?? '-'}</span>
+                  <span style={{ color: 'var(--positive)', marginRight: 8 }}>{scoreB ?? '-'}</span>
                   {teamBName}
                 </div>
                 <div style={{ flex: '1 1 260px', minWidth: 220, maxWidth: 360 }}>
                   <div
                     style={{
                       textAlign: 'right',
-                      fontSize: 10,
-                      color: 'rgba(255,255,255,.7)',
+                      fontSize: 11,
+                      color: 'var(--ink-muted)',
                       letterSpacing: 0.8,
                       textTransform: 'uppercase',
                       fontFamily: "'Rajdhani',sans-serif",
@@ -1163,7 +1679,7 @@ function DetailModal({
                   <div
                     style={{
                       height: 4,
-                      borderRadius: 999,
+                      borderRadius: 'var(--radius-full)',
                       background: 'rgba(255,255,255,.12)',
                       overflow: 'hidden',
                     }}
@@ -1172,13 +1688,13 @@ function DetailModal({
                       style={{
                         width: `${probB}%`,
                         height: '100%',
-                        background: '#4ade80',
+                        background: 'var(--positive)',
                       }}
                     />
                   </div>
                 </div>
               </div>
-              {renderTeamTable(timeB, '#fb923c')}
+              {renderTeamTable(timeB, 'var(--utility-orange)')}
             </div>
             </>
           )}
@@ -1191,7 +1707,7 @@ function DetailModal({
 // ─── Partidas Page ────────────────────────────────────────────────────────────
 export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
   const { isAdmin } = useAuth()
-  const [seasonId, setSeasonId] = useState<number>(2)
+  const [seasonId, setSeasonId] = useState<number>(CURRENT_SEASON_ID)
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<number | null>(null)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
@@ -1296,22 +1812,25 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div
+        className="ma-hero"
         style={{
           position: 'relative',
           overflow: 'visible',
-          background: 'linear-gradient(135deg,rgba(251,146,60,.08),rgba(192,132,252,.06))',
-          border: '1px solid rgba(251,146,60,.2)',
-          borderRadius: 18,
+          background: 'var(--bg-panel)',
+          border: '1px solid var(--line)',
+          borderRadius: 'var(--radius-lg)',
           padding: '24px 28px',
         }}
       >
+        <div className="ma-hero__grid" />
+        <div className="ma-hero__vignette" />
         <div
           style={{
             position: 'absolute',
             inset: 0,
-            borderRadius: 18,
+            borderRadius: 'var(--radius-lg)',
             backgroundImage:
-              'linear-gradient(rgba(251,146,60,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(251,146,60,.03) 1px,transparent 1px)',
+              'linear-gradient(color-mix(in srgb, var(--utility-orange) 3%, transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb, var(--utility-orange) 3%, transparent) 1px,transparent 1px)',
             backgroundSize: '44px 44px',
             pointerEvents: 'none',
           }}
@@ -1328,35 +1847,16 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
           }}
         >
           <div>
-            <div
-              style={{
-                fontSize: 11,
-                color: 'rgba(251,146,60,.7)',
-                letterSpacing: 3,
-                textTransform: 'uppercase',
-                marginBottom: 6,
-                fontFamily: "'Rajdhani',sans-serif",
-                fontWeight: 700,
-              }}
-            >
-              ⚔ Histórico
+            <div className="ma-eyebrow" style={{ marginBottom: 8 }}>
+              Histórico
             </div>
-            <h1
-              style={{
-                fontFamily: "'Orbitron',monospace",
-                fontSize: 'clamp(20px,3vw,26px)',
-                fontWeight: 900,
-                color: '#fff',
-                margin: 0,
-                letterSpacing: 2,
-              }}
-            >
-              PARTIDAS <span style={{ color: '#fb923c' }}>IMPORTADAS</span>
+            <h1 className="ma-title" style={{ fontSize: 'clamp(20px,3vw,26px)', margin: 0, lineHeight: 1.1 }}>
+              PARTIDAS <span className="kw">IMPORTADAS</span>
             </h1>
             <div
               style={{
                 fontSize: 13,
-                color: 'rgba(255,255,255,.42)',
+                color: 'var(--ink-muted)',
                 marginTop: 5,
                 fontFamily: "'Rajdhani',sans-serif",
               }}
@@ -1368,11 +1868,8 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             <SeasonDropdown
               value={seasonId}
-              onChange={(nextValue) => setSeasonId(Number(nextValue) === 1 ? 1 : 2)}
-              options={[
-                { value: 2, label: 'Temporada 2' },
-                { value: 1, label: 'Temporada 1' },
-              ]}
+              onChange={(nextValue) => setSeasonId(parseSeasonId(nextValue))}
+              options={SEASON_OPTIONS.map((season) => ({ value: season.id, label: season.label }))}
               width={135}
               buttonHeight={38}
               optionHeight={36}
@@ -1388,20 +1885,20 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                 background: 'rgba(255,255,255,.05)',
                 borderWidth: 1,
                 borderStyle: 'solid',
-                borderColor: 'rgba(255,255,255,.12)',
-                borderRadius: 9,
+                borderColor: 'var(--line-strong)',
+                borderRadius: 'var(--radius-md)',
                 padding: '8px 14px',
-                color: '#fff',
+                color: 'var(--ink)',
                 fontSize: 13,
                 fontFamily: "'Rajdhani',sans-serif",
                 outline: 'none',
                 width: 240,
               }}
-              onFocus={(e) => (e.target.style.borderColor = 'rgba(251,146,60,.5)')}
+              onFocus={(e) => (e.target.style.borderColor = 'color-mix(in srgb, var(--utility-orange) 50%, transparent)')}
               onBlur={(e) => (e.target.style.borderColor = 'rgba(255,255,255,.12)')}
             />
             {isAdmin && (
-              <Btn onClick={() => setPage('importar')} color='#fb923c'>
+              <Btn onClick={() => setPage('importar')} color='var(--utility-orange)'>
                 + IMPORTAR
               </Btn>
             )}
@@ -1414,7 +1911,7 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
           style={{
             textAlign: 'center',
             padding: 60,
-            color: 'rgba(255,255,255,.3)',
+            color: 'var(--ink-muted)',
             fontFamily: "'Rajdhani',sans-serif",
           }}
         >
@@ -1470,10 +1967,10 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                       'minmax(90px,110px) minmax(70px,90px) minmax(180px,1fr) minmax(180px,1fr) minmax(90px,110px) minmax(100px,110px) minmax(90px,110px)',
                     gap: 8,
                     padding: '10px 12px',
-                    borderRadius: 9,
+                    borderRadius: 'var(--radius-md)',
                     marginBottom: 4,
                     background: 'rgba(255,255,255,.025)',
-                    border: '1px solid rgba(255,255,255,.05)',
+                    border: '1px solid var(--line)',
                     alignItems: 'center',
                     transition: 'background .2s',
                   }}
@@ -1488,10 +1985,10 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                 >
                   <span
                     style={{
-                      fontFamily: "'Orbitron',monospace",
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: '#fb923c',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: 'var(--ink-muted)',
                     }}
                   >
                     {p.codigo}
@@ -1500,7 +1997,7 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: '#fff',
+                      color: 'var(--ink)',
                       fontFamily: "'Rajdhani',sans-serif",
                     }}
                   >
@@ -1509,7 +2006,7 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                   <span
                     style={{
                       fontSize: 12,
-                      color: 'rgba(255,255,255,.7)',
+                      color: 'var(--ink-muted)',
                       fontFamily: "'Rajdhani',sans-serif",
                     }}
                   >
@@ -1539,7 +2036,7 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                   <span
                     style={{
                       fontSize: 14,
-                      color: 'rgba(255, 255, 255, 0.61)',
+                      color: 'var(--ink-muted)',
                       fontFamily: "'Rajdhani',sans-serif",
                     }}
                   >
@@ -1550,12 +2047,12 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                     <button
                       onClick={() => openDetails(p.codigo)}
                       style={{
-                        background: 'rgba(34,211,238,.12)',
-                        border: '1px solid rgba(34,211,238,.3)',
-                        color: '#22d3ee',
-                        borderRadius: 7,
+                        background: 'color-mix(in srgb, var(--ct-cyan) 12%, transparent)',
+                        border: '1px solid color-mix(in srgb, var(--ct-cyan) 30%, transparent)',
+                        color: 'var(--ct-cyan)',
+                        borderRadius: 'var(--radius-sm)',
                         padding: '5px 10px',
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 700,
                         cursor: 'pointer',
                         fontFamily: "'Rajdhani',sans-serif",
@@ -1569,10 +2066,10 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                         onClick={() => del(p.id)}
                         disabled={deleting === p.id}
                         style={{
-                          background: 'rgba(248,113,113,.1)',
-                          border: '1px solid rgba(248,113,113,.3)',
-                          color: '#f87171',
-                          borderRadius: 7,
+                          background: 'color-mix(in srgb, var(--negative) 10%, transparent)',
+                          border: '1px solid color-mix(in srgb, var(--negative) 30%, transparent)',
+                          color: 'var(--negative)',
+                          borderRadius: 'var(--radius-sm)',
                           width: 28,
                           height: 26,
                           cursor: deleting === p.id ? 'not-allowed' : 'pointer',
@@ -1602,10 +2099,10 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                 onClick={() => setListPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage <= 1}
                 style={{
-                  background: 'rgba(251,146,60,.1)',
-                  border: '1px solid rgba(251,146,60,.3)',
-                  color: '#fb923c',
-                  borderRadius: 7,
+                  background: 'color-mix(in srgb, var(--utility-orange) 10%, transparent)',
+                  border: '1px solid color-mix(in srgb, var(--utility-orange) 30%, transparent)',
+                  color: 'var(--utility-orange)',
+                  borderRadius: 'var(--radius-sm)',
                   padding: '6px 14px',
                   fontSize: 11,
                   fontWeight: 700,
@@ -1620,7 +2117,7 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
               <span
                 style={{
                   fontSize: 12,
-                  color: 'rgba(255,255,255,.6)',
+                  color: 'var(--ink-muted)',
                   fontFamily: "'Orbitron',monospace",
                   fontWeight: 700,
                 }}
@@ -1631,10 +2128,10 @@ export function PartidasPage({ setPage }: { setPage: (p: any) => void }) {
                 onClick={() => setListPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage >= totalPages}
                 style={{
-                  background: 'rgba(251,146,60,.1)',
-                  border: '1px solid rgba(251,146,60,.3)',
-                  color: '#fb923c',
-                  borderRadius: 7,
+                  background: 'color-mix(in srgb, var(--utility-orange) 10%, transparent)',
+                  border: '1px solid color-mix(in srgb, var(--utility-orange) 30%, transparent)',
+                  color: 'var(--utility-orange)',
+                  borderRadius: 'var(--radius-sm)',
                   padding: '6px 14px',
                   fontSize: 11,
                   fontWeight: 700,
@@ -1727,7 +2224,7 @@ export function ImportarPage() {
         <div
           style={{
             fontSize: 13,
-            color: 'rgba(255,255,255,.3)',
+            color: 'var(--ink-muted)',
             fontFamily: "'Rajdhani',sans-serif",
           }}
         >
@@ -1740,16 +2237,16 @@ export function ImportarPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 920 }}>
       <div
         style={{
-          background: 'linear-gradient(135deg,rgba(34,211,238,.08),rgba(192,132,252,.06))',
-          border: '1px solid rgba(34,211,238,.2)',
-          borderRadius: 18,
+          background: 'linear-gradient(135deg,color-mix(in srgb, var(--ct-cyan) 8%, transparent),color-mix(in srgb, var(--brand) 6%, transparent))',
+          border: '1px solid color-mix(in srgb, var(--ct-cyan) 20%, transparent)',
+          borderRadius: 'var(--radius-lg)',
           padding: '24px 28px',
         }}
       >
         <div
           style={{
             fontSize: 11,
-            color: 'rgba(34,211,238,.7)',
+            color: 'color-mix(in srgb, var(--ct-cyan) 70%, transparent)',
             letterSpacing: 3,
             textTransform: 'uppercase',
             marginBottom: 6,
@@ -1764,25 +2261,28 @@ export function ImportarPage() {
             fontFamily: "'Orbitron',monospace",
             fontSize: 22,
             fontWeight: 900,
-            color: '#fff',
+            color: 'var(--ink)',
             margin: 0,
             letterSpacing: 2,
           }}
         >
-          IMPORTAR <span style={{ color: '#22d3ee' }}>PARTIDA</span>
+          IMPORTAR <span style={{ color: 'var(--ct-cyan)' }}>PARTIDA</span>
         </h1>
         <p
           style={{
             fontSize: 13,
-            color: 'rgba(255,255,255,.4)',
+            color: 'var(--ink-muted)',
             marginTop: 8,
             fontFamily: "'Rajdhani',sans-serif",
             lineHeight: 1.6,
           }}
         >
-          Cole o JSON capturado pela aba <strong style={{ color: '#fff' }}>Network</strong>
+          Cole o JSON capturado pela aba <strong style={{ color: 'var(--ink)' }}>Network</strong>
           {' '}do DevTools na página de partida da GamersClub.
         </p>
+        <div className='ma-badge ma-badge--t3' style={{ marginTop: 12 }}>
+          Destino: Temporada {CURRENT_SEASON_ID}
+        </div>
       </div>
 
       <Card title='Como Capturar o JSON' titleStyle={{ paddingLeft: 5, marginTop: 2 }}>
@@ -1797,12 +2297,12 @@ export function ImportarPage() {
               key={i}
               style={{
                 fontSize: 13,
-                color: 'rgba(255,255,255,.5)',
+                color: 'var(--ink-muted)',
                 fontFamily: "'Rajdhani',sans-serif",
                 lineHeight: 1.5,
               }}
             >
-              <span style={{ color: '#22d3ee', fontWeight: 700 }}>Passo {i + 1}:</span>{' '}
+              <span style={{ color: 'var(--ct-cyan)', fontWeight: 700 }}>Passo {i + 1}:</span>{' '}
               {step}
             </li>
           ))}
@@ -1820,10 +2320,10 @@ export function ImportarPage() {
             background: 'rgba(0,0,0,.3)',
             borderWidth: 1,
             borderStyle: 'solid',
-            borderColor: 'rgba(255,255,255,.1)',
-            borderRadius: 10,
+            borderColor: 'var(--line)',
+            borderRadius: 'var(--radius-md)',
             padding: '14px 16px',
-            color: '#fff',
+            color: 'var(--ink)',
             fontSize: 12,
             fontFamily: 'monospace',
             resize: 'vertical',
@@ -1831,7 +2331,7 @@ export function ImportarPage() {
             lineHeight: 1.6,
             marginBottom: 14,
           }}
-          onFocus={(e) => (e.target.style.borderColor = 'rgba(34,211,238,.4)')}
+          onFocus={(e) => (e.target.style.borderColor = 'color-mix(in srgb, var(--ct-cyan) 40%, transparent)')}
           onBlur={(e) => (e.target.style.borderColor = 'rgba(255,255,255,.1)')}
         />
 
@@ -1840,10 +2340,10 @@ export function ImportarPage() {
             style={{
               marginBottom: 14,
               padding: '12px 16px',
-              borderRadius: 9,
-              background: result.ok ? 'rgba(74,222,128,.08)' : 'rgba(248,113,113,.08)',
-              border: `1px solid ${result.ok ? '#4ade80' : '#f87171'}44`,
-              color: result.ok ? '#4ade80' : '#f87171',
+              borderRadius: 'var(--radius-md)',
+              background: result.ok ? 'color-mix(in srgb, var(--positive) 8%, transparent)' : 'color-mix(in srgb, var(--negative) 8%, transparent)',
+              border: `1px solid color-mix(in srgb, ${result.ok ? 'var(--positive)' : 'var(--negative)'} 27%, transparent)`,
+              color: result.ok ? 'var(--positive)' : 'var(--negative)',
               fontSize: 13,
               fontFamily: "'Rajdhani',sans-serif",
               fontWeight: 600,
@@ -1855,7 +2355,7 @@ export function ImportarPage() {
         )}
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <Btn onClick={submit} disabled={loading || !json.trim()} color='#22d3ee' size='lg'>
+          <Btn onClick={submit} disabled={loading || !json.trim()} color='var(--ct-cyan)' size='lg'>
             {loading ? 'IMPORTANDO...' : 'IMPORTAR PARTIDA'}
           </Btn>
           <Btn
@@ -1864,7 +2364,7 @@ export function ImportarPage() {
               setResult(null)
             }}
             variant='outline'
-            color='#f87171'
+            color='var(--negative)'
             size='lg'
           >
             LIMPAR

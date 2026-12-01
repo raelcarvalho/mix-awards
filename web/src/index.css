@@ -1,20 +1,38 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/t3.css";
+@import "./styles/shop-t3.css";
 
 /* ── Tema MixAwards ────────────────────────────────────────── */
 @theme {
-  --color-navy:    #09091a;
-  --color-panel:   rgba(255,255,255,0.025);
-  --color-border:  rgba(255,255,255,0.07);
+  --color-navy:    var(--bg-void);
+  --color-panel:   var(--bg-panel);
+  --color-raised:  var(--bg-raised);
+  --color-border:  var(--line);
+  --color-line:    var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink:     var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
 
-  --color-accent:  #c084fc;
-  --color-cyan:    #22d3ee;
-  --color-gold:    #f5c842;
-  --color-green:   #4ade80;
-  --color-orange:  #fb923c;
-  --color-red:     #f87171;
+  --color-accent:  var(--brand);
+  --color-brand:   var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-cyan:    var(--ct-cyan);
+  --color-gold:    var(--gold);
+  --color-green:   var(--positive);
+  --color-orange:  var(--utility-orange);
+  --color-red:     var(--negative);
 
-  --font-orbitron: 'Orbitron', monospace;
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --font-orbitron: 'Orbitron', 'Rajdhani', system-ui, sans-serif;
   --font-rajdhani: 'Rajdhani', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --ease-snap: cubic-bezier(.2,.9,.1,1);
 }
 
 /* ── Reset base ────────────────────────────────────────────── */
@@ -29,20 +47,21 @@ html, body, #root {
 }
 
 body {
-  background-color: #09091a;
-  color: #ffffff;
-  font-family: 'Rajdhani', system-ui, sans-serif;
+  background-color: var(--bg-void);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 500;
   -webkit-font-smoothing: antialiased;
 }
 
 /* ── Scrollbar customizada ─────────────────────────────────── */
 ::-webkit-scrollbar        { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track  { background: transparent; }
-::-webkit-scrollbar-thumb  { background: rgba(192,132,252,0.3); border-radius: 2px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(192,132,252,0.5); }
+::-webkit-scrollbar-thumb  { background: color-mix(in srgb, var(--brand) 30%, transparent); border-radius: var(--radius-xs); }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--brand) 50%, transparent); }
 
 /* ── Utilitários específicos do projeto ────────────────────── */
-.font-orbitron { font-family: 'Orbitron', monospace; }
+.font-orbitron { font-family: var(--font-display); }
 .font-rajdhani { font-family: 'Rajdhani', system-ui, sans-serif; }
 
 /* ── Animações ─────────────────────────────────────────────── */
@@ -64,5 +83,5 @@ body {
 }
 
 .animate-fade-in-up {
-  animation: fadeInUp 0.4s ease both;
+  animation: fadeInUp var(--dur-slow) var(--ease-snap) both;
 }

@@ -19,6 +19,24 @@ const VERSIONED_STICKER_SRC: Record<number, string> = {
 }
 
 const slotImagePath = (slot: number) => VERSIONED_STICKER_SRC[slot] || `/uploads/stickers/sticker${slot}.png`
+const STICKER_CAPSULE_SRC = '/uploads/stickers/sticker_capsula.png'
+
+/** Se a imagem do banco não existir, tenta a arte padrão do slot e, por fim, a cápsula. */
+function stickerImgFallback(img: HTMLImageElement, slot: number) {
+  const step = Number(img.dataset.fallback || 0)
+  if (step === 0) {
+    img.dataset.fallback = '1'
+    const slotSrc = slotImagePath(slot)
+    if (!img.src.endsWith(slotSrc.split('?')[0]) && !img.src.includes(slotSrc)) {
+      img.src = slotSrc
+      return
+    }
+  }
+  if (step <= 1) {
+    img.dataset.fallback = '2'
+    img.src = STICKER_CAPSULE_SRC
+  }
+}
 
 interface Sticker {
   id?: number
@@ -159,14 +177,12 @@ function StickerPreviewModal({
               decoding='async'
               draggable={false}
               onDragStart={(e) => e.preventDefault()}
-              onError={(e) => {
-                ;(e.target as HTMLImageElement).src = '/uploads/stickers/capsula_sticker.png'
-              }}
+              onError={(e) => stickerImgFallback(e.currentTarget, sticker.slot)}
             />
           </div>
         </div>
 
-        <div className='ma-card-info' style={{ color: '#f5c842', textShadow: '0 0 10px rgba(245,200,66,.4)' }}>
+        <div className='ma-card-info' style={{ color: 'var(--gold)', textShadow: '0 0 10px color-mix(in srgb, var(--gold) 40%, transparent)' }}>
           {sticker.raridade}
         </div>
       </div>
@@ -214,9 +230,7 @@ function SlotCard({
             draggable={false}
             onDragStart={(e) => e.preventDefault()}
             style={!isRevealed ? { pointerEvents: 'none', userSelect: 'none' } : undefined}
-            onError={(e) => {
-              ;(e.target as HTMLImageElement).src = '/uploads/stickers/capsula_sticker.png'
-            }}
+            onError={(e) => stickerImgFallback(e.currentTarget, sticker.slot)}
           />
         </div>
 
@@ -225,7 +239,7 @@ function SlotCard({
 
       {!isRevealed && (
         <button type='button' className='ma-reveal-bar' onClick={onReveal} disabled={revealing}>
-          Deseja revelar sticker por <strong style={{ color: '#f5c842' }}>{REVEAL_PRICE} gold</strong>?
+          Deseja revelar sticker por <strong style={{ color: 'var(--gold)' }}>{REVEAL_PRICE} gold</strong>?
         </button>
       )}
     </div>
@@ -351,10 +365,11 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div
+        className="ma-hero ma-chamfer"
         style={{
-          background: 'linear-gradient(135deg,rgba(34,211,238,.1),rgba(192,132,252,.07))',
-          border: '1px solid rgba(34,211,238,.22)',
-          borderRadius: 18,
+          background: 'var(--bg-panel)',
+          border: '1px solid var(--line)',
+          borderRadius: 'var(--radius-lg)',
           padding: '24px 28px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -363,38 +378,21 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
           flexWrap: 'wrap',
         }}
       >
+        <div className="ma-hero__grid" />
+        <div className="ma-hero__vignette" />
         <div>
-          <div
-            style={{
-              fontSize: 11,
-              color: 'rgba(34,211,238,.7)',
-              letterSpacing: 3,
-              textTransform: 'uppercase',
-              marginBottom: 6,
-              fontWeight: 700,
-              fontFamily: "'Rajdhani',sans-serif",
-            }}
-          >
-            ✨ Assinaturas
+          <div className="ma-eyebrow" style={{ marginBottom: 8 }}>
+            Assinaturas
           </div>
-          <h1
-            style={{
-              fontFamily: "'Orbitron',monospace",
-              fontSize: 'clamp(20px,3vw,24px)',
-              fontWeight: 900,
-              color: '#fff',
-              margin: 0,
-              letterSpacing: 2,
-            }}
-          >
-            ÁLBUM DE <span style={{ color: '#22d3ee' }}>STICKERS</span>
+          <h1 className="ma-title" style={{ fontSize: 'clamp(20px,3vw,24px)', margin: 0, lineHeight: 1.1 }}>
+            ÁLBUM DE <span className="kw">STICKERS</span>
           </h1>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
             <span
               style={{
                 fontSize: 13,
-                color: 'rgba(255,255,255,.4)',
+                color: 'var(--ink-muted)',
                 fontFamily: "'Rajdhani',sans-serif",
               }}
             >
@@ -405,7 +403,7 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                 height: 6,
                 width: 180,
                 background: 'rgba(255,255,255,.08)',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-xs)',
                 overflow: 'hidden',
               }}
             >
@@ -413,9 +411,9 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                 style={{
                   height: '100%',
                   width: `${pct}%`,
-                  background: 'linear-gradient(90deg,#22d3ee,#818cf8)',
-                  borderRadius: 3,
-                  boxShadow: '0 0 8px rgba(34,211,238,.5)',
+                  background: 'linear-gradient(90deg,var(--ct-cyan),#818cf8)',
+                  borderRadius: 'var(--radius-xs)',
+                  boxShadow: '0 0 8px color-mix(in srgb, var(--ct-cyan) 50%, transparent)',
                   transition: 'width 1s ease',
                 }}
               />
@@ -425,7 +423,7 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                 fontFamily: "'Orbitron',monospace",
                 fontSize: 13,
                 fontWeight: 700,
-                color: '#22d3ee',
+                color: 'var(--ct-cyan)',
               }}
             >
               {pct}%
@@ -436,17 +434,17 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div
             style={{
-              background: 'rgba(34,211,238,.1)',
-              border: '1px solid rgba(34,211,238,.25)',
-              borderRadius: 10,
+              background: 'color-mix(in srgb, var(--ct-cyan) 10%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--ct-cyan) 25%, transparent)',
+              borderRadius: 'var(--radius-md)',
               padding: '8px 16px',
               textAlign: 'center',
             }}
           >
             <div
               style={{
-                fontSize: 10,
-                color: 'rgba(34,211,238,.6)',
+                fontSize: 11,
+                color: 'color-mix(in srgb, var(--ct-cyan) 60%, transparent)',
                 letterSpacing: 1.5,
                 marginBottom: 2,
                 fontFamily: "'Rajdhani',sans-serif",
@@ -459,7 +457,7 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                 fontFamily: "'Orbitron',monospace",
                 fontSize: 20,
                 fontWeight: 700,
-                color: '#22d3ee',
+                color: 'var(--ct-cyan)',
               }}
             >
               {REVEAL_PRICE}G
@@ -467,7 +465,7 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
           </div>
           <Btn
             onClick={() => setPage('shop')}
-            color='#f5c842'
+            color='var(--gold)'
             variant='outline'
             size='lg'
             className={ALBUM_ACTION_BTN_CLASS}
@@ -479,7 +477,7 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {[
-          { color: '#f5c842', label: 'Obtido / Revelado' },
+          { color: 'var(--gold)', label: 'Obtido / Revelado' },
           { color: 'rgba(255,255,255,0.2)', label: 'Não revelado' },
         ].map((v) => (
           <div
@@ -488,9 +486,9 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
               display: 'flex',
               alignItems: 'center',
               gap: 6,
-              background: `${v.color}12`,
-              border: `1px solid ${v.color}28`,
-              borderRadius: 6,
+              background: `color-mix(in srgb, ${v.color} 7%, transparent)`,
+              border: `1px solid color-mix(in srgb, ${v.color} 16%, transparent)`,
+              borderRadius: 'var(--radius-sm)',
               padding: '4px 12px',
             }}
           >
@@ -510,7 +508,7 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
           style={{
             marginLeft: 'auto',
             fontSize: 11,
-            color: 'rgba(255,255,255,.35)',
+            color: 'var(--ink-muted)',
             alignSelf: 'center',
             fontFamily: "'Rajdhani',sans-serif",
           }}
@@ -524,7 +522,7 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
           style={{
             textAlign: 'center',
             padding: 60,
-            color: 'rgba(255,255,255,.3)',
+            color: 'var(--ink-muted)',
             fontFamily: "'Rajdhani',sans-serif",
           }}
         >
@@ -543,9 +541,9 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                 style={{
                   width: 29,
                   height: 29,
-                  borderRadius: 9,
+                  borderRadius: 'var(--radius-md)',
                   cursor: page === 1 ? 'not-allowed' : 'pointer',
-                  border: '1px solid rgba(255,255,255,.14)',
+                  border: '1px solid var(--line-strong)',
                   background: 'rgba(255,255,255,.04)',
                   color: page === 1 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
                   fontSize: 15,
@@ -564,9 +562,9 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                 style={{
                   width: 29,
                   height: 29,
-                  borderRadius: 9,
+                  borderRadius: 'var(--radius-md)',
                   cursor: page === 1 ? 'not-allowed' : 'pointer',
-                  border: '1px solid rgba(255,255,255,.14)',
+                  border: '1px solid var(--line-strong)',
                   background: 'rgba(255,255,255,.04)',
                   color: page === 1 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
                   fontSize: 15,
@@ -594,7 +592,7 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                         style={{
                           width: 33,
                           height: 33,
-                          borderRadius: 9,
+                          borderRadius: 'var(--radius-md)',
                           cursor: 'pointer',
                           background:
                             p === page
@@ -620,9 +618,9 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                 style={{
                   width: 29,
                   height: 29,
-                  borderRadius: 9,
+                  borderRadius: 'var(--radius-md)',
                   cursor: page === totalPages ? 'not-allowed' : 'pointer',
-                  border: '1px solid rgba(255,255,255,.14)',
+                  border: '1px solid var(--line-strong)',
                   background: 'rgba(255,255,255,.04)',
                   color: page === totalPages ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
                   fontSize: 15,
@@ -641,9 +639,9 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
                 style={{
                   width: 29,
                   height: 29,
-                  borderRadius: 9,
+                  borderRadius: 'var(--radius-md)',
                   cursor: page === totalPages ? 'not-allowed' : 'pointer',
-                  border: '1px solid rgba(255,255,255,.14)',
+                  border: '1px solid var(--line-strong)',
                   background: 'rgba(255,255,255,.04)',
                   color: page === totalPages ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.86)',
                   fontSize: 15,
@@ -694,11 +692,11 @@ export default function AlbumStickersPage({ setPage }: { setPage: (p: any) => vo
             bottom: 32,
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(34,211,238,.15)',
-            border: '1px solid #22d3ee',
-            borderRadius: 10,
+            background: 'color-mix(in srgb, var(--ct-cyan) 15%, transparent)',
+            border: '1px solid var(--ct-cyan)',
+            borderRadius: 'var(--radius-md)',
             padding: '12px 24px',
-            color: '#22d3ee',
+            color: 'var(--ct-cyan)',
             fontFamily: "'Rajdhani',sans-serif",
             fontWeight: 700,
             fontSize: 14,

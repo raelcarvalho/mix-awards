@@ -16,7 +16,7 @@ interface Props {
 
 export function LineChart({
   data,
-  color = '#c084fc',
+  color = 'var(--brand)',
   height = 150,
   showLabels = true,
   showValues = true,
@@ -69,7 +69,7 @@ export function LineChart({
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
-          style={{ filter: `drop-shadow(0 0 4px ${color}88)` }}
+          style={{ filter: `drop-shadow(0 0 4px color-mix(in srgb, ${color} 53%, transparent))` }}
         />
       )}
 
@@ -79,7 +79,7 @@ export function LineChart({
           cx={toX(i)} cy={toY(d.value)}
           r={4}
           fill={color}
-          stroke="#09091a"
+          style={{ stroke: 'var(--bg-void)' }}
           strokeWidth={2}
         />
       ))}

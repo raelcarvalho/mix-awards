@@ -1,6 +1,7 @@
 import { HttpContextContract } from "@ioc:Adonis/Core/HttpContext";
 import CustomResponse from "App/Utils/CustomResponse";
 import Database from "@ioc:Adonis/Lucid/Database";
+import { parseSeasonId as parseConfiguredSeasonId } from "App/Config/Season";
 
 /**
  * Confrontos (head-to-head) entre dois jogadores dentro de uma temporada.
@@ -12,7 +13,6 @@ import Database from "@ioc:Adonis/Lucid/Database";
  */
 export default class ConfrontosController {
   protected customResponse: CustomResponse;
-  private readonly DEFAULT_SEASON_ID = 2;
   private readonly SEASON_TWO_START_DATE = "2026-05-25";
 
   constructor() {
@@ -20,9 +20,7 @@ export default class ConfrontosController {
   }
 
   private parseSeasonId(raw: any): number {
-    const n = Number(raw);
-    if (n === 1 || n === 2) return n;
-    return this.DEFAULT_SEASON_ID;
+    return parseConfiguredSeasonId(raw);
   }
 
   private parsePlayerId(raw: any): number | null {
